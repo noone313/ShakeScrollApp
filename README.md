@@ -53,7 +53,7 @@ The app never reads screen content. It only sends gesture descriptions to the sy
 ## 📥 Install
 
 1. Open [GitHub Releases](https://github.com/noone313/ShakeScrollApp/releases).
-2. Download the latest `Velo-<version>-debug.apk` (or a release APK when published).
+2. Download the latest `Velo-<version>.apk` (signed release build) together with its `Velo-<version>.apk.sha256` checksum. Verify the checksum before installing.
 3. Allow your browser or file manager to install unknown apps, then open the APK.
 4. Launch Velo and grant:
    - **Display over other apps** — for the floating capsule.
@@ -100,6 +100,8 @@ From the project root:
 ```bash
 ./gradlew assembleDebug
 ```
+
+Signed release builds and automatic publishing are documented in [RELEASING.md](RELEASING.md).
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
