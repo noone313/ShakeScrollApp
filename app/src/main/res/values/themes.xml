@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Velo dark theme (Midnight Pulse). Dark theme always; single accent #4D8BFF. -->
+    <style name="Theme.Velo" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#4D8BFF</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="android:windowBackground">#0A0A0A</item>
+        <item name="android:navigationBarColor">#0A0A0A</item>
+        <item name="android:statusBarColor">#0A0A0A</item>
+    </style>
+</resources>

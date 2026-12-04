@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+*.ipr
+*.iws
+.idea/
+.DS_Store
+*.log
+gw.bat
+*.keystore
