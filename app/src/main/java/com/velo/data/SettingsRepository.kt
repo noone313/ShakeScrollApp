@@ -55,15 +55,29 @@ private object Keys {
     val autoHideMs = floatPreferencesKey("capsule_autohide_ms")
     val capsuleTheme = stringPreferencesKey("capsule_theme")
     val customColor = intPreferencesKey("capsule_custom_color")
+    // ترحيل لمرة واحدة: الافتراضيات الجديدة (بدون فلتر ارتجاج وبدون كشف اتجاه)
+    val thresholdOnlyDefaults = booleanPreferencesKey("threshold_only_defaults")
 }
 
 class SettingsRepository(private val context: Context) {
 
-    val settings: Flow<VeloSettings> = context.veloDataStore.data
+    private val raw = context.veloDataStore.data
         .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-        .map { it.toVeloSettings() }
 
-    suspend fun load(): VeloSettings = settings.first()
+    val settings: Flow<VeloSettings> = raw.map { it.toVeloSettings() }
+
+    suspend fun load(): VeloSettings {
+        val prefs = raw.first()
+        if (prefs[Keys.thresholdOnlyDefaults] != true) {
+            context.veloDataStore.edit {
+                it[Keys.jerkFilter] = false
+                it[Keys.direction] = false
+                it[Keys.thresholdOnlyDefaults] = true
+            }
+            return prefs.toVeloSettings().copy(jerkFilterEnabled = false, directionEnabled = false)
+        }
+        return prefs.toVeloSettings()
+    }
 
     suspend fun save(s: VeloSettings) {
         context.veloDataStore.edit { p ->

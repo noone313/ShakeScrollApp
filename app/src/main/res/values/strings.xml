@@ -68,7 +68,7 @@
     <string name="setting_double_window">نافذة الهزة المزدوجة</string>
     <string name="setting_double_window_hint">المدة المسموحة بين الهزتين</string>
     <string name="setting_jerk_filter">مرشح الحركة الناعمة</string>
-    <string name="setting_jerk_filter_hint">يرفض الحركات البطيئة لتقليل الإيجابيات الكاذبة</string>
+    <string name="setting_jerk_filter_hint">عند تفعيله تقل الهزات الكاذبة أثناء المشي، لكن يلزم هزّ الهاتف أسرع.</string>
 
     <string name="section_environment">البيئة</string>
     <string name="setting_pocket">وضع الجيب</string>

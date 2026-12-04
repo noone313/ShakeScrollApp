@@ -24,6 +24,50 @@ class CalibrationCalculatorTest {
     }
 
     @Test
+    fun `jerk spread is ignored when jerk filter is off`() {
+        val peaks = listOf(
+            CalibrationPeak(1.9f, 40f),
+            CalibrationPeak(2.0f, 600f),
+            CalibrationPeak(2.1f, 90f),
+            CalibrationPeak(1.95f, 500f),
+            CalibrationPeak(2.05f, 300f),
+        )
+        assertEquals(
+            CalibrationOutcome.Failure(CalibrationError.TOO_SPREAD),
+            CalibrationCalculator.calculate(peaks, requireJerk = true),
+        )
+        val outcome = CalibrationCalculator.calculate(peaks, requireJerk = false)
+        assertTrue(outcome is CalibrationOutcome.Success)
+        assertEquals(1.3f, (outcome as CalibrationOutcome.Success).result.sensitivityG, 0.001f)
+    }
+
+    @Test
+    fun `weak jerk is ignored when jerk filter is off`() {
+        val peaks = List(5) { CalibrationPeak(2.0f, 10f) }
+        assertEquals(
+            CalibrationOutcome.Failure(CalibrationError.TOO_WEAK),
+            CalibrationCalculator.calculate(peaks, requireJerk = true),
+        )
+        val outcome = CalibrationCalculator.calculate(peaks, requireJerk = false)
+        assertEquals(1.3f, (outcome as CalibrationOutcome.Success).result.sensitivityG, 0.001f)
+    }
+
+    @Test
+    fun `sensitivity spread is still rejected when jerk filter is off`() {
+        val peaks = listOf(
+            CalibrationPeak(1.0f, 50f),
+            CalibrationPeak(1.2f, 600f),
+            CalibrationPeak(1.3f, 90f),
+            CalibrationPeak(3.0f, 500f),
+            CalibrationPeak(1.2f, 300f),
+        )
+        assertEquals(
+            CalibrationOutcome.Failure(CalibrationError.TOO_SPREAD),
+            CalibrationCalculator.calculate(peaks, requireJerk = false),
+        )
+    }
+
+    @Test
     fun `spread out peaks are rejected`() {
         val outcome = CalibrationCalculator.calculate(
             listOf(

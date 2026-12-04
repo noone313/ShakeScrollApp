@@ -192,7 +192,7 @@ object VeloEngine : ProfileSwitcher {
 
     fun startCalibration() {
         if (detector == null) return
-        calibrationSession = CalibrationSession()
+        calibrationSession = CalibrationSession(requireJerk = settings.jerkFilterEnabled)
         _state.update {
             it.copy(calibration = CalibrationUiState(active = true, collected = 0, target = CalibrationCalculator.SAMPLES))
         }

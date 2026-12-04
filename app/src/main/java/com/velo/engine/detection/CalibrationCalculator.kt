@@ -27,7 +27,8 @@ object CalibrationCalculator {
     private const val MAX_SPREAD_G = 0.5f
     private const val MAX_SPREAD_JERK = 0.75f
 
-    fun calculate(peaks: List<CalibrationPeak>): CalibrationOutcome {
+    /** requireJerk=false عند تعطيل فلتر الارتجاج: يُهمَل الارتجاج في القبول ويبقى اقتراح عتبته. */
+    fun calculate(peaks: List<CalibrationPeak>, requireJerk: Boolean = true): CalibrationOutcome {
         if (peaks.size < SAMPLES) return CalibrationOutcome.Failure(CalibrationError.TOO_WEAK)
 
         val gs = peaks.map { it.g }
@@ -35,13 +36,13 @@ object CalibrationCalculator {
         val medianG = median(gs)
         val medianJ = median(js)
 
-        if (medianG < MIN_SENSITIVITY_G || medianJ < MIN_JERK_GPS) {
+        if (medianG < MIN_SENSITIVITY_G || (requireJerk && medianJ < MIN_JERK_GPS)) {
             return CalibrationOutcome.Failure(CalibrationError.TOO_WEAK)
         }
 
         val spreadG = (gs.max() - gs.min()) / medianG
         val spreadJ = (js.max() - js.min()) / medianJ
-        if (spreadG > MAX_SPREAD_G || spreadJ > MAX_SPREAD_JERK) {
+        if (spreadG > MAX_SPREAD_G || (requireJerk && spreadJ > MAX_SPREAD_JERK)) {
             return CalibrationOutcome.Failure(CalibrationError.TOO_SPREAD)
         }
 
@@ -58,7 +59,10 @@ object CalibrationCalculator {
 }
 
 /** يجمع قمم الهزات حتى يكتمل العدد ثم يحسب النتيجة. */
-class CalibrationSession(val target: Int = CalibrationCalculator.SAMPLES) {
+class CalibrationSession(
+    val target: Int = CalibrationCalculator.SAMPLES,
+    private val requireJerk: Boolean = true,
+) {
     private val peaks = mutableListOf<CalibrationPeak>()
 
     val collected: Int get() = peaks.size
@@ -66,6 +70,6 @@ class CalibrationSession(val target: Int = CalibrationCalculator.SAMPLES) {
     /** يعيد null حتى يكتمل العدد، ثم نتيجة الحساب مرة واحدة. */
     fun add(g: Float, jerk: Float): CalibrationOutcome? {
         peaks += CalibrationPeak(g, jerk)
-        return if (peaks.size >= target) CalibrationCalculator.calculate(peaks) else null
+        return if (peaks.size >= target) CalibrationCalculator.calculate(peaks, requireJerk) else null
     }
 }

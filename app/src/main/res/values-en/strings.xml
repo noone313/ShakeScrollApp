@@ -68,7 +68,7 @@
     <string name="setting_double_window">Double-shake window</string>
     <string name="setting_double_window_hint">Allowed time between the two shakes</string>
     <string name="setting_jerk_filter">Smooth-motion filter</string>
-    <string name="setting_jerk_filter_hint">Rejects slow motion to reduce false positives</string>
+    <string name="setting_jerk_filter_hint">When enabled, fewer false shakes while walking, but you must shake faster.</string>
 
     <string name="section_environment">Environment</string>
     <string name="setting_pocket">Pocket mode</string>

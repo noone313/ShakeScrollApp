@@ -103,6 +103,32 @@ class ShakeProcessorTest {
     }
 
     @Test
+    fun `filter off commits a slow ramp above threshold`() {
+        val c = cfg(sensitivity = 1.5f, jerk = 100f, jerkFilter = false)
+        val p = ShakeProcessor()
+
+        p.onSample(0L, 0f, 0.6f, 0f, 0L, c)
+        p.onSample(100L, 0f, 1.2f, 0f, 100L, c)
+        val events = p.onSample(200L, 0f, 1.8f, 0f, 100L, c) // jerk ~6 g/s فقط
+
+        assertTrue(events.any { it is ShakeEvent.Peak })
+        assertTrue(events.any { it is ShakeEvent.Committed })
+    }
+
+    @Test
+    fun `filter on rejects a slow ramp above threshold`() {
+        val c = cfg(sensitivity = 1.5f, jerk = 100f, jerkFilter = true)
+        val p = ShakeProcessor()
+
+        p.onSample(0L, 0f, 0.6f, 0f, 0L, c)
+        p.onSample(100L, 0f, 1.2f, 0f, 100L, c)
+        val events = p.onSample(200L, 0f, 1.8f, 0f, 100L, c) // jerk ~6 g/s فقط
+
+        assertTrue(events.none { it is ShakeEvent.Peak })
+        assertTrue(events.none { it is ShakeEvent.Committed })
+    }
+
+    @Test
     fun `smooth motion is rejected while sharp motion is accepted`() {
         val c = cfg(sensitivity = 1.5f, jerk = 100f, jerkFilter = true)
         val p = ShakeProcessor()

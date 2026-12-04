@@ -10,11 +10,11 @@ data class VeloSettings(
     val swipeDistancePct: Float = 55f,       // % من ارتفاع الشاشة
     val swipeDurationMs: Float = 180f,
     val profile: ShakeProfile = ShakeProfile.STATIONARY,
-    val directionEnabled: Boolean = true,
+    val directionEnabled: Boolean = false,
     val invertDirection: Boolean = false,
     val doubleShakeEnabled: Boolean = false,
     val doubleShakeWindowMs: Float = 400f,
-    val jerkFilterEnabled: Boolean = true,
+    val jerkFilterEnabled: Boolean = false,
     val pocketModeEnabled: Boolean = false,
     val tiltEnabled: Boolean = false,
     val tiltLeftAction: TiltAction = TiltAction.OFF,
