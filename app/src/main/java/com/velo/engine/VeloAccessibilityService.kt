@@ -1,8 +1,11 @@
 package com.velo.engine
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.content.Context
 import android.graphics.Path
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityEvent
 import com.velo.ui.settings.VeloSettings
 
@@ -16,6 +19,10 @@ class VeloAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() { instance = this; VeloEngine.onAccessibilityChanged(true) }
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         instance = null; VeloEngine.onAccessibilityChanged(false); return super.onUnbind(intent)
+    }
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
@@ -33,5 +40,15 @@ class VeloAccessibilityService : AccessibilityService() {
         return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
     }
 
-    companion object { @Volatile var instance: VeloAccessibilityService? = null }
+    companion object {
+        @Volatile var instance: VeloAccessibilityService? = null
+
+        /** الحالة الفعلية من النظام، لا من حالة الذاكرة العابرة. */
+        fun isEnabled(context: Context): Boolean {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                ?: return false
+            return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo.serviceInfo.packageName == context.packageName }
+        }
+    }
 }

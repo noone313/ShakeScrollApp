@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.velo.ui.theme.*
 
 data class VeloSettings(
-    val sensitivityG: Float = 2.5f,     // عتبة الهز
-    val cooldownMs: Float = 800f,       // الحد الأدنى 800
+    val sensitivityG: Float = 1.5f,     // عتبة الهز
+    val cooldownMs: Float = 800f,       // الحد الأدنى 500
     val swipeDistancePct: Float = 55f,  // % من ارتفاع الشاشة
     val swipeDurationMs: Float = 180f,
 )
@@ -53,13 +53,13 @@ fun SettingsScreen(
         ) {
             SettingSlider(
                 "الحساسية", "%.1f g".format(settings.sensitivityG), "كلما قل الرقم زادت الحساسية",
-                settings.sensitivityG, 1.2f..4f,
+                settings.sensitivityG, 0.6f..4f,
             ) { onChange(settings.copy(sensitivityG = it)) }
 
             SettingSlider(
-                "فترة التهدئة", "${settings.cooldownMs.toInt()} ms", "الحد الأدنى 800ms بين تمريرتين",
-                settings.cooldownMs, 800f..3000f,
-            ) { onChange(settings.copy(cooldownMs = it.coerceAtLeast(800f))) }
+                "فترة التهدئة", "${settings.cooldownMs.toInt()} ms", "الحد الأدنى 500ms بين تمريرتين",
+                settings.cooldownMs, 500f..3000f,
+            ) { onChange(settings.copy(cooldownMs = it.coerceAtLeast(500f))) }
 
             SettingSlider(
                 "مسافة السحب", "${settings.swipeDistancePct.toInt()}%", "نسبة من ارتفاع الشاشة",

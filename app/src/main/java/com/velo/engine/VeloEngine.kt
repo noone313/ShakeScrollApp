@@ -96,7 +96,7 @@ object VeloEngine {
     private fun runCooldownRing() {
         cooldownJob?.cancel()
         cooldownJob = scope.launch {
-            val total = settings.cooldownMs.coerceAtLeast(800f)
+            val total = settings.cooldownMs.coerceAtLeast(ShakeDetector.MIN_COOLDOWN_MS.toFloat())
             val t0 = System.nanoTime()
             while (isActive) {
                 val p = ((System.nanoTime() - t0) / 1_000_000f / total).coerceIn(0f, 1f)

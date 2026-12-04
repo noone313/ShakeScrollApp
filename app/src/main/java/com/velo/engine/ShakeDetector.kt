@@ -58,12 +58,16 @@ class ShakeDetector(
         if (++sampleTick % 3 == 0) onSample(g)   // تخفيف المعدل للموجة (~20Hz)
 
         val th = thresholdG()
+        val now = SystemClock.elapsedRealtime()
+        val cooldown = cooldownMs().coerceAtLeast(MIN_COOLDOWN_MS)
+
+        // إن انتهت التهدئة تُعاد التسليح حتى بدون هبوط القراءة (للهزات المتتالية أثناء الحركة)
+        if (!armed && now - lastAcceptedAt >= cooldown) armed = true
         if (g < th * 0.6f) { armed = true; return }
         if (!armed || g < th) return
         armed = false
 
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastAcceptedAt < cooldownMs().coerceAtLeast(MIN_COOLDOWN_MS)) {
+        if (now - lastAcceptedAt < cooldown) {
             onShake(ShakeResult.Rejected(g, "cooldown"))
         } else {
             lastAcceptedAt = now
@@ -73,5 +77,5 @@ class ShakeDetector(
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    companion object { const val MIN_COOLDOWN_MS = 800L }
+    companion object { const val MIN_COOLDOWN_MS = 500L }
 }

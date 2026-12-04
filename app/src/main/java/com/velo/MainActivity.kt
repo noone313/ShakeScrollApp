@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.velo.engine.VeloAccessibilityService
 import com.velo.engine.VeloEngine
 import com.velo.engine.VeloForegroundService
 import com.velo.engine.toHomeState
@@ -27,14 +28,22 @@ import com.velo.ui.home.HomeScreen
 import com.velo.ui.permissions.PermissionsScreen
 import com.velo.ui.sandbox.SandboxScreen
 import com.velo.ui.settings.SettingsScreen
-import com.velo.ui.settings.VeloSettings
+import com.velo.ui.settings.SettingsStore
 import com.velo.ui.theme.VeloTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // اقرأ الحالة الحقيقية من النظام قبل أول رسم حتى لا تظهر "غير مفعّل" خطأً
+        VeloEngine.onAccessibilityChanged(VeloAccessibilityService.isEnabled(this))
         enableEdgeToEdge()
         setContent { VeloTheme { VeloApp() } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // بعد العودة من إعدادات النظام (أو إعادة فتح التطبيق) زامن الحالة مع النظام
+        VeloEngine.onAccessibilityChanged(VeloAccessibilityService.isEnabled(this))
     }
 }
 
@@ -45,8 +54,8 @@ private fun VeloApp() {
     val ctx = LocalContext.current
     val engine by VeloEngine.state.collectAsStateWithLifecycle()
 
-    // TODO: احفظ الإعدادات في DataStore وحمّلها هنا.
-    var settings by remember { mutableStateOf(VeloSettings()) }
+    val appCtx = ctx.applicationContext
+    var settings by remember { mutableStateOf(SettingsStore.load(appCtx)) }
     LaunchedEffect(settings) { VeloEngine.settings = settings }
 
     // ---- الأذونات: تُعاد قراءتها كلما عاد المستخدم من شاشة إعدادات النظام ----
@@ -103,7 +112,11 @@ private fun VeloApp() {
             onOpenSettings = { route = Route.Settings },
             onOpenSandbox = { route = Route.Sandbox },
         )
-        Route.Settings -> SettingsScreen(settings, { settings = it }, onBack = { route = Route.Home })
+        Route.Settings -> SettingsScreen(
+            settings,
+            { updated -> settings = updated; SettingsStore.save(appCtx, updated) },
+            onBack = { route = Route.Home },
+        )
         Route.Sandbox -> SandboxScreen(
             pulseKey = engine.pulseKey, lastAccepted = engine.lastAccepted,
             cooldownProgress = engine.cooldownProgress, logs = engine.logs,

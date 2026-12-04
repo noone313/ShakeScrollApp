@@ -9,6 +9,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.velo.overlay.FloatingOverlayService
+import com.velo.ui.settings.SettingsStore
 
 /** يُبقي المستشعر حياً في الخلفية ويدير الكبسولة. هو الوحيد الذي يبدأ FloatingOverlayService. */
 class VeloForegroundService : Service() {
@@ -29,10 +30,9 @@ class VeloForegroundService : Service() {
                 return START_NOT_STICKY
             }
         }
-        // Restore accessibility state from persistent storage
-        val sharedPref = getSharedPreferences("velo_prefs", Context.MODE_PRIVATE)
-        val savedAccessibilityOn = sharedPref.getBoolean("accessibility_on", false)
-        VeloEngine.onAccessibilityChanged(savedAccessibilityOn)
+        // حالة إمكانية الوصول تُقرأ من النظام مباشرة (مفتاح مخزّن قديمًا لا يُحدَّث أبدًا)
+        VeloEngine.onAccessibilityChanged(VeloAccessibilityService.isEnabled(this))
+        VeloEngine.settings = SettingsStore.load(this)
         VeloEngine.start(this)
         return START_STICKY
     }
