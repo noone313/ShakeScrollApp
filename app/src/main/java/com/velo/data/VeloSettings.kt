@@ -19,4 +19,18 @@ data class VeloSettings(
     val tiltEnabled: Boolean = false,
     val tiltLeftAction: TiltAction = TiltAction.OFF,
     val tiltRightAction: TiltAction = TiltAction.OFF,
+    // المرحلة 2: التغذية الراجعة
+    val hapticEnabled: Boolean = true,
+    val hapticStrength: HapticStrength = HapticStrength.LIGHT,
+    val soundEnabled: Boolean = false,
+    // أزرار الصوت
+    val volumeKeysEnabled: Boolean = false,
+    val volumeKeyScope: VolumeKeyScope = VolumeKeyScope.SERVICE,
+    // الكبسولة
+    val capsuleSize: CapsuleSize = CapsuleSize.MEDIUM,
+    val capsuleOpacity: Float = 1.0f,
+    val autoHideEnabled: Boolean = false,
+    val autoHideMs: Float = 5000f,
+    val capsuleTheme: CapsuleTheme = CapsuleTheme.DEFAULT,
+    val customColorArgb: Int = 0xFF4D8BFF.toInt(),
 )

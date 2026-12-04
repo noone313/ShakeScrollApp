@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Path
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityEvent
 import com.velo.data.VeloSettings
@@ -28,6 +29,10 @@ class VeloAccessibilityService : AccessibilityService() {
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
+
+    /** أزرار الصوت كبديل للهزة (يتطلب canRequestFilterKeyEvents في إعداد الخدمة). */
+    override fun onKeyEvent(event: KeyEvent): Boolean =
+        VeloEngine.handleVolumeKey(event.keyCode, event.action, event.repeatCount)
 
     /** next = سحب للأعلى (الفيديو التالي)، وإلا سحب للأسفل (السابق). يرجع false إن رُفضت الإيماءة. */
     fun swipe(next: Boolean, s: VeloSettings): Boolean {

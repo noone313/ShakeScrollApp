@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.SystemClock
 import com.velo.engine.detection.ShakeConfig
 import com.velo.engine.detection.ShakeEvent
 import com.velo.engine.detection.ShakeProcessor
@@ -35,6 +36,9 @@ class ShakeDetector(
     @Volatile
     private var paused = false
 
+    @Volatile
+    private var suppressUntilMs = 0L
+
     /** false إن لم يوجد أي مستشعر تسارع. */
     fun start(): Boolean {
         val s = linear ?: raw ?: return false
@@ -49,8 +53,13 @@ class ShakeDetector(
         if (value) processor.reset()
     }
 
+    /** تجاهل العينات مدة قصيرة بعد التغذية الراجعة حتى لا يُحتسب اهتزاز الجهاز هزة. */
+    fun suppressFor(millis: Long) {
+        suppressUntilMs = SystemClock.elapsedRealtime() + millis
+    }
+
     override fun onSensorChanged(e: SensorEvent) {
-        if (paused) return
+        if (paused || SystemClock.elapsedRealtime() < suppressUntilMs) return
 
         val dtMs = if (lastTimestampNs == 0L) 0L
         else ((e.timestamp - lastTimestampNs) / 1_000_000L).coerceIn(0L, 200L)

@@ -103,4 +103,47 @@
     <!-- Capsule -->
     <string name="capsule_previous">Previous</string>
     <string name="capsule_next">Next</string>
+
+    <!-- Phase 2: feedback -->
+    <string name="section_feedback">Feedback</string>
+    <string name="setting_haptics">Vibrate on confirm</string>
+    <string name="setting_haptics_hint">A light vibration confirms each gesture</string>
+    <string name="setting_haptic_strength">Vibration strength</string>
+    <string name="haptic_light">Light</string>
+    <string name="haptic_medium">Medium</string>
+    <string name="setting_sound">Short sound</string>
+    <string name="setting_sound_hint">Respects silent mode and Do Not Disturb</string>
+
+    <!-- Volume keys -->
+    <string name="section_volume_keys">Volume keys</string>
+    <string name="setting_volume_keys">Use volume keys</string>
+    <string name="setting_volume_keys_hint">Up = previous, down = next</string>
+    <string name="volume_scope">Activation scope</string>
+    <string name="volume_scope_service">While the service runs</string>
+    <string name="volume_scope_capsule">Only while the capsule is visible</string>
+    <string name="volume_warning">While enabled, volume keys no longer change the volume. The scope will later be refined with an allowed-apps list.</string>
+
+    <!-- Capsule customization -->
+    <string name="section_capsule">Floating capsule</string>
+    <string name="capsule_size">Size</string>
+    <string name="capsule_size_small">Small</string>
+    <string name="capsule_size_medium">Medium</string>
+    <string name="capsule_size_large">Large</string>
+    <string name="capsule_opacity">Opacity</string>
+    <string name="capsule_opacity_hint">Lower means more transparent</string>
+    <string name="capsule_theme">Theme</string>
+    <string name="capsule_theme_default">Default</string>
+    <string name="capsule_theme_dark">Dark</string>
+    <string name="capsule_theme_light">Light</string>
+    <string name="capsule_theme_custom">Custom</string>
+    <string name="capsule_autohide">Auto-hide when idle</string>
+    <string name="capsule_autohide_hint">A thin edge strip stays; touching it or an accepted shake brings the capsule back</string>
+    <string name="capsule_autohide_duration">Idle duration</string>
+    <string name="capsule_autohide_duration_hint">Before the capsule hides</string>
+    <string name="capsule_preview">Preview</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_subtitle_on">Running</string>
+    <string name="tile_subtitle_off">Stopped</string>
+    <string name="tile_subtitle_unavailable">Enable accessibility</string>
 </resources>

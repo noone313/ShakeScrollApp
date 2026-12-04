@@ -103,4 +103,47 @@
     <!-- الكبسولة -->
     <string name="capsule_previous">السابق</string>
     <string name="capsule_next">التالي</string>
+
+    <!-- المرحلة 2: التغذية الراجعة -->
+    <string name="section_feedback">التغذية الراجعة</string>
+    <string name="setting_haptics">اهتزاز عند القبول</string>
+    <string name="setting_haptics_hint">اهتزاز خفيف يؤكد تنفيذ الإيماءة</string>
+    <string name="setting_haptic_strength">شدة الاهتزاز</string>
+    <string name="haptic_light">خفيف</string>
+    <string name="haptic_medium">متوسط</string>
+    <string name="setting_sound">صوت قصير</string>
+    <string name="setting_sound_hint">يُحترم الصامت وعدم الإزعاج</string>
+
+    <!-- أزرار الصوت -->
+    <string name="section_volume_keys">أزرار الصوت</string>
+    <string name="setting_volume_keys">استخدام أزرار الصوت</string>
+    <string name="setting_volume_keys_hint">رفع = السابق، خفض = التالي</string>
+    <string name="volume_scope">نطاق التفعيل</string>
+    <string name="volume_scope_service">طوال تشغيل الخدمة</string>
+    <string name="volume_scope_capsule">عند ظهور الكبسولة فقط</string>
+    <string name="volume_warning">أثناء التفعيل يتوقف تحكم أزرار الصوت بمستوى الصوت. سيُحسَّن النطاق لاحقاً بقائمة التطبيقات المسموحة.</string>
+
+    <!-- تخصيص الكبسولة -->
+    <string name="section_capsule">الكبسولة العائمة</string>
+    <string name="capsule_size">الحجم</string>
+    <string name="capsule_size_small">صغير</string>
+    <string name="capsule_size_medium">متوسط</string>
+    <string name="capsule_size_large">كبير</string>
+    <string name="capsule_opacity">الشفافية</string>
+    <string name="capsule_opacity_hint">اخفضها لزيادة الشفافية</string>
+    <string name="capsule_theme">السمة</string>
+    <string name="capsule_theme_default">افتراضي</string>
+    <string name="capsule_theme_dark">داكن</string>
+    <string name="capsule_theme_light">فاتح</string>
+    <string name="capsule_theme_custom">مخصص</string>
+    <string name="capsule_autohide">اختفاء تلقائي عند الخمول</string>
+    <string name="capsule_autohide_hint">يبقى شريط رفيع على الحافة؛ لمسه أو هزة مقبولة يعيد الكبسولة</string>
+    <string name="capsule_autohide_duration">مدة الخمول</string>
+    <string name="capsule_autohide_duration_hint">قبل أن تختفي الكبسولة</string>
+    <string name="capsule_preview">معاينة</string>
+
+    <!-- بلاطة الإعدادات السريعة -->
+    <string name="tile_subtitle_on">يعمل</string>
+    <string name="tile_subtitle_off">متوقف</string>
+    <string name="tile_subtitle_unavailable">فعّل إمكانية الوصول</string>
 </resources>

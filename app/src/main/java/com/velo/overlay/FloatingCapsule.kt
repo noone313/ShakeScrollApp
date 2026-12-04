@@ -18,8 +18,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SkipNext        // يحتاج material-icons-extended
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -51,59 +53,130 @@ import com.velo.engine.VeloEngine
 import com.velo.ui.theme.VeloColors
 import kotlinx.coroutines.delay
 
-/** الكبسولة: 148×56dp. [السابق] [مقبض] [التالي] */
+/**
+ * الكبسولة: [السابق] [مقبض] [التالي] بالحجم/الشفافية/السمة من الإعدادات.
+ * عند الخمول (إن فُعّل) تنكمش إلى شريط حافة رفيع يبقى قابلاً للمس،
+ * ويعود الظهور بلمسه أو بهزة مقبولة.
+ */
 @Composable
 fun VeloCapsule(
-    cooldownProgress: Float,                 // 0..1 يملأ حلقة حول زر التالي أثناء تهدئة 800ms
+    cooldownProgress: Float,
+    style: CapsuleStyle,
+    autoHideMs: Long?,
+    revealKey: Int,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onDrag: (dx: Float, dy: Float) -> Unit,
     onDragEnd: () -> Unit,
+    onSizeChanged: (width: Int, height: Int, hidden: Boolean) -> Unit,
 ) {
-    var lastTouch by remember { mutableLongStateOf(System.nanoTime()) }
-    var idle by remember { mutableStateOf(false) }
-    LaunchedEffect(lastTouch) { idle = false; delay(3000); idle = true }
-    val alpha by animateFloatAsState(if (idle) 0.45f else 1f, tween(300), label = "idle")
+    var hidden by remember { mutableStateOf(false) }
+    var lastActivity by remember { mutableLongStateOf(System.nanoTime()) }
 
+    LaunchedEffect(autoHideMs, lastActivity) {
+        if (autoHideMs == null) {
+            hidden = false
+            return@LaunchedEffect
+        }
+        hidden = false
+        delay(autoHideMs)
+        hidden = true
+    }
+    LaunchedEffect(revealKey) {
+        if (revealKey != 0) {
+            hidden = false
+            lastActivity = System.nanoTime()
+        }
+    }
+
+    Box(
+        Modifier
+            .wrapContentSize()
+            .onSizeChanged { onSizeChanged(it.width, it.height, hidden) },
+    ) {
+        if (hidden) {
+            HiddenSliver(style) {
+                hidden = false
+                lastActivity = System.nanoTime()
+            }
+        } else {
+            ExpandedCapsule(
+                cooldownProgress = cooldownProgress,
+                style = style,
+                onPrevious = onPrevious,
+                onNext = onNext,
+                onDrag = onDrag,
+                onDragEnd = onDragEnd,
+                onActivity = { lastActivity = System.nanoTime() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpandedCapsule(
+    cooldownProgress: Float,
+    style: CapsuleStyle,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onActivity: () -> Unit,
+) {
+    val s = style.scale
     Row(
         Modifier
-            .alpha(alpha)
+            .alpha(style.opacity)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
-                    while (true) { awaitPointerEvent(PointerEventPass.Initial); lastTouch = System.nanoTime() }
+                    while (true) { awaitPointerEvent(PointerEventPass.Initial); onActivity() }
                 }
             }
-            .size(width = 148.dp, height = 56.dp)
+            .size(width = (148 * s).dp, height = (56 * s).dp)
             .shadow(6.dp, CircleShape)
             .clip(CircleShape)
-            .background(VeloColors.SurfaceHigh.copy(alpha = 0.88f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-            .padding(6.dp),
+            .background(style.surface)
+            .border(1.dp, style.border, CircleShape)
+            .padding((6 * s).dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        CapsuleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.capsule_previous), VeloColors.SurfaceButton, VeloColors.TextSecondary, 0f, onPrevious)
-        DragHandle(onDrag, onDragEnd)
-        CapsuleButton(Icons.Rounded.SkipNext, stringResource(R.string.capsule_next), VeloColors.Accent, Color.White, cooldownProgress, onNext)
+        CapsuleButton(
+            Icons.Rounded.SkipPrevious, stringResource(R.string.capsule_previous),
+            style.prevSurface, style.prevTint, 0f, s, onPrevious, onActivity,
+        )
+        DragHandle(s, onDrag, onDragEnd, onActivity)
+        CapsuleButton(
+            Icons.Rounded.SkipNext, stringResource(R.string.capsule_next),
+            style.accent, style.nextTint, cooldownProgress, s, onNext, onActivity,
+        )
     }
 }
 
 @Composable
 private fun CapsuleButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    desc: String, bg: Color, tint: Color, ring: Float, onClick: () -> Unit,
+    desc: String, bg: Color, tint: Color, ring: Float, scale: Float,
+    onClick: () -> Unit, onActivity: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, tween(120), label = "press")
+    val pressScale by animateFloatAsState(if (pressed) 0.92f else 1f, tween(120), label = "press")
     val haptic = LocalHapticFeedback.current
     Box(
-        Modifier.size(48.dp).scale(scale)
-            .clickable(source, indication = null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
+        Modifier.size((48 * scale).dp).scale(pressScale)
+            .clickable(source, indication = null) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onActivity()
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-            Icon(icon, desc, tint = tint, modifier = Modifier.size(22.dp))
+        Box(
+            Modifier.size((44 * scale).dp).clip(CircleShape).background(bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, desc, tint = tint, modifier = Modifier.size((22 * scale).dp))
         }
         if (ring > 0f) Canvas(Modifier.fillMaxSize()) {
             val w = 2.dp.toPx()
@@ -118,17 +191,42 @@ private fun CapsuleButton(
 
 /** ثلاث نقاط عمودية؛ السحب من هنا فقط حتى لا يتعارض مع الأزرار. */
 @Composable
-private fun DragHandle(onDrag: (Float, Float) -> Unit, onDragEnd: () -> Unit) {
+private fun DragHandle(
+    scale: Float,
+    onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onActivity: () -> Unit,
+) {
     Column(
-        Modifier.width(24.dp).fillMaxHeight()
+        Modifier.width((24 * scale).dp).fillMaxHeight()
             .pointerInput(Unit) {
-                detectDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { change, amount ->
-                    change.consume(); onDrag(amount.x, amount.y)
+                detectDragGestures(
+                    onDragStart = { onActivity() },
+                    onDragEnd = onDragEnd,
+                    onDragCancel = onDragEnd,
+                ) { change, amount ->
+                    change.consume(); onActivity(); onDrag(amount.x, amount.y)
                 }
             },
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy((3 * scale).dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
-    ) { repeat(3) { Box(Modifier.size(3.dp).clip(CircleShape).background(VeloColors.TextSecondary)) } }
+    ) { repeat(3) { Box(Modifier.size((3 * scale).dp).clip(CircleShape).background(VeloColors.TextSecondary)) } }
+}
+
+/** شريط الحافة عند الإخفاء: يبقى قابلاً للمس لإعادة الظهور. */
+@Composable
+private fun HiddenSliver(style: CapsuleStyle, onReveal: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        Modifier
+            .size(width = 10.dp, height = (44 * style.scale).dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(style.accent.copy(alpha = (style.opacity * 0.9f).coerceIn(0.2f, 0.9f)))
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onReveal()
+            },
+    )
 }
 
 /** خدمة تعرض الكبسولة عبر WindowManager. تحتاج SYSTEM_ALERT_WINDOW وForeground Service. */
@@ -145,6 +243,11 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private lateinit var params: WindowManager.LayoutParams
     private var view: ComposeView? = null
 
+    private var rightSide = true
+    private var widthPx = 0
+    private var heightPx = 0
+    private var hidden = false
+
     override fun onCreate() {
         super.onCreate()
         savedState.performAttach(); savedState.performRestore(null)
@@ -154,7 +257,6 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
         params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // NOT_TOUCH_MODAL: اللمس خارج الكبسولة يمر للتطبيق الأسفل
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -170,12 +272,17 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
             setViewTreeViewModelStoreOwner(this@FloatingOverlayService)
             setContent {
                 val engine by VeloEngine.state.collectAsState()
+                val settings by VeloEngine.settingsFlow.collectAsState()
                 VeloCapsule(
                     cooldownProgress = engine.cooldownProgress,
+                    style = CapsuleStyle.from(settings),
+                    autoHideMs = if (settings.autoHideEnabled) settings.autoHideMs.toLong() else null,
+                    revealKey = if (engine.lastAccepted) engine.pulseKey else 0,
                     onPrevious = { VeloEngine.requestPrevious() },
                     onNext = { VeloEngine.requestNext() },
-                    onDrag = { dx, dy -> params.x += dx.toInt(); params.y += dy.toInt(); wm.updateViewLayout(this, params) },
-                    onDragEnd = { snapToEdge() },
+                    onDrag = ::onDrag,
+                    onDragEnd = ::onDragEnd,
+                    onSizeChanged = ::applyEdgeLayout,
                 )
             }
         }
@@ -183,13 +290,28 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
         VeloEngine.setOverlay(true)
     }
 
-    /** يلتصق بأقرب حافة مع هامش 8dp. استبدل القفز الفوري بـ ValueAnimator إن أردت حركة spring. */
-    private fun snapToEdge() {
+    /** الحافة مع هامش أكبر عند الإخفاء لتجنّب إيماءة الرجوع في التنقل بالإيماءات. */
+    private fun applyEdgeLayout(width: Int, height: Int, isHidden: Boolean) {
+        widthPx = width
+        heightPx = height
+        hidden = isHidden
         val dm = resources.displayMetrics
-        val margin = (8 * dm.density).toInt()
-        val w = view?.width ?: (148 * dm.density).toInt()
-        params.x = if (params.x + w / 2 < dm.widthPixels / 2) margin else dm.widthPixels - w - margin
+        val margin = ((if (isHidden) HIDDEN_MARGIN_DP else MARGIN_DP) * dm.density).toInt()
+        params.x = if (rightSide) dm.widthPixels - width - margin else margin
+        params.y = params.y.coerceIn(0, (dm.heightPixels - height).coerceAtLeast(0))
         view?.let { wm.updateViewLayout(it, params) }
+    }
+
+    private fun onDrag(dx: Float, dy: Float) {
+        params.x += dx.toInt()
+        params.y += dy.toInt()
+        view?.let { wm.updateViewLayout(it, params) }
+    }
+
+    private fun onDragEnd() {
+        val dm = resources.displayMetrics
+        rightSide = params.x + widthPx / 2 >= dm.widthPixels / 2
+        applyEdgeLayout(widthPx, heightPx, hidden)
     }
 
     override fun onDestroy() {
@@ -201,4 +323,9 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private companion object {
+        const val MARGIN_DP = 8
+        const val HIDDEN_MARGIN_DP = 24 // خارج منطقة إيماءة الرجوع
+    }
 }

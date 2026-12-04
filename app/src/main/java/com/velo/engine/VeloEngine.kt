@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import androidx.compose.runtime.Immutable
 import com.velo.data.VeloSettings
+import com.velo.data.VolumeKeyScope
 import com.velo.engine.detection.CalibrationError
 import com.velo.engine.detection.CalibrationOutcome
 import com.velo.engine.detection.CalibrationResult
@@ -18,6 +19,7 @@ import com.velo.engine.detection.TiltAction
 import com.velo.engine.detection.withProfile
 import com.velo.ui.home.HomeUiState
 import com.velo.ui.sandbox.ShakeLog
+import com.velo.tile.VeloTileService
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -65,6 +67,7 @@ object VeloEngine : ProfileSwitcher {
     private const val MAX_SAMPLES = 60      // ~3 ثوانٍ عند 20Hz
     private const val MAX_LOGS = 80
     private const val MIN_COOLDOWN_MS = 500L
+    private const val FEEDBACK_SUPPRESS_MS = 220L
 
     private val _state = MutableStateFlow(EngineState())
     val state: StateFlow<EngineState> = _state.asStateFlow()
@@ -73,21 +76,30 @@ object VeloEngine : ProfileSwitcher {
     var settings: VeloSettings = VeloSettings()
         private set
 
+    /** لمراقبة الإعدادات حيّاً (الكبسولة مثلاً) دون إعادة تشغيل الخدمة. */
+    private val _settingsFlow = MutableStateFlow(VeloSettings())
+    val settingsFlow: StateFlow<VeloSettings> = _settingsFlow.asStateFlow()
+
     /** يُستدعى عند تبديل الملف من المحرك ليتزامن مع الواجهة والحفظ. */
     @Volatile
     var profileSwitchSink: ((VeloSettings) -> Unit)? = null
 
     override val currentProfile: ShakeProfile get() = settings.profile
 
+    /** هل الخدمة الأمامية/المستشعر قيد التشغيل حالياً. */
+    val isRunning: Boolean get() = running
+
     override fun switchTo(profile: ShakeProfile) {
         val updated = settings.withProfile(profile)
         settings = updated
+        _settingsFlow.value = updated
         profileSwitchSink?.invoke(updated)
     }
 
     /** يجب استدعاؤها من الواجهة/الخدمة بعد أي تغيير في الإعدادات. */
     fun updateSettings(s: VeloSettings) {
         settings = s
+        _settingsFlow.value = s
         if (detector != null) syncOptionalSensors()
     }
 
@@ -100,18 +112,23 @@ object VeloEngine : ProfileSwitcher {
     private var cooldownJob: Job? = null
     private var paused = false
     private var nearPocket = false
+    private var running = false
     private var calibrationSession: CalibrationSession? = null
+    private var feedback: FeedbackController? = null
 
     fun start(context: Context) {
         if (detector != null) return
         appContext = context.applicationContext
+        feedback = FeedbackController(context.applicationContext)
         detector = ShakeDetector(
             context.applicationContext,
             config = ::shakeConfig,
             onSample = ::pushSample,
             onEvents = ::onShakeEvents,
         ).also { d -> _state.update { s -> s.copy(sensorRunning = d.start()) } }
+        running = true
         syncOptionalSensors()
+        VeloTileService.requestUpdate(context.applicationContext)
     }
 
     fun stop() {
@@ -121,6 +138,8 @@ object VeloEngine : ProfileSwitcher {
         cooldownJob?.cancel()
         paused = false
         nearPocket = false
+        running = false
+        feedback = null
         calibrationSession = null
         _state.update {
             it.copy(
@@ -128,15 +147,40 @@ object VeloEngine : ProfileSwitcher {
                 detectionPaused = false, calibration = CalibrationUiState(),
             )
         }
+        appContext?.let { VeloTileService.requestUpdate(it) }
     }
 
     fun setOverlay(on: Boolean) = _state.update { it.copy(overlayOn = on) }
     fun clearLogs() = _state.update { it.copy(logs = emptyList()) }
-    fun onAccessibilityChanged(on: Boolean) = _state.update { it.copy(accessibilityOn = on) }
+    fun onAccessibilityChanged(on: Boolean) {
+        _state.update { it.copy(accessibilityOn = on) }
+        appContext?.let { VeloTileService.requestUpdate(it) }
+    }
 
     /** من الكبسولة: لا تخضع لفترة التهدئة. */
     fun requestNext() = performSwipe(next = true, fromShake = false)
     fun requestPrevious() = performSwipe(next = false, fromShake = false)
+
+    /** من خدمة الوصول عند ضغط زر صوت. يعيد true إن استُهلك الزر. */
+    fun handleVolumeKey(keyCode: Int, action: Int, repeatCount: Int): Boolean {
+        val ctx = appContext ?: return false
+        val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val inCall = audio != null && audio.mode != AudioManager.MODE_NORMAL
+        val scopeActive = running && when (settings.volumeKeyScope) {
+            VolumeKeyScope.SERVICE -> true
+            VolumeKeyScope.CAPSULE -> _state.value.overlayOn
+        }
+        val decision = VolumeKeyRouter.decide(
+            keyCode = keyCode,
+            action = action,
+            repeatCount = repeatCount,
+            enabled = settings.volumeKeysEnabled,
+            scopeActive = scopeActive,
+            inCall = inCall,
+        )
+        decision.gesture?.let { performSwipe(next = it == Gesture.NEXT, fromShake = false) }
+        return decision.consume
+    }
 
     // ---- المعايرة ----
 
@@ -185,7 +229,8 @@ object VeloEngine : ProfileSwitcher {
                     if (calibrationSession != null) continue
                     pulse = true; accepted = true
                     log(e.g, true, if (e.double) "double" else null)
-                    performSwipe(next = e.gesture == Gesture.NEXT, fromShake = true)
+                    val ok = performSwipe(next = e.gesture == Gesture.NEXT, fromShake = true)
+                    if (ok) confirmFeedback()
                     runCooldownRing()
                 }
                 is ShakeEvent.Rejected -> if (calibrationSession == null) {
@@ -199,10 +244,19 @@ object VeloEngine : ProfileSwitcher {
         }
     }
 
-    private fun performSwipe(next: Boolean, fromShake: Boolean) {
+    private fun performSwipe(next: Boolean, fromShake: Boolean): Boolean {
         val svc = VeloAccessibilityService.instance
-        if (svc == null) { if (fromShake) log(0f, false, "no accessibility"); return }
-        if (svc.swipe(next, settings)) _state.update { it.copy(swipeCount = it.swipeCount + 1) }
+        if (svc == null) { if (fromShake) log(0f, false, "no accessibility"); return false }
+        val ok = svc.swipe(next, settings)
+        if (ok) _state.update { it.copy(swipeCount = it.swipeCount + 1) }
+        return ok
+    }
+
+    /** تغذية راجعة فقط عند إيماءة نُفّذت فعلاً، مع تجاهل قصير يمنع احتساب الاهتزاز هزة. */
+    private fun confirmFeedback() {
+        val s = settings
+        feedback?.onGestureConfirmed(s.hapticStrength, s.hapticEnabled, s.soundEnabled)
+        if (s.hapticEnabled) detector?.suppressFor(FEEDBACK_SUPPRESS_MS)
     }
 
     private fun pushSample(g: Float) =

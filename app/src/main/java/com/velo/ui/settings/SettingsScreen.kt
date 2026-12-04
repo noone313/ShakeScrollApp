@@ -19,14 +19,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.velo.R
+import com.velo.data.CapsuleSize
+import com.velo.data.CapsuleTheme
+import com.velo.data.HapticStrength
 import com.velo.data.VeloSettings
+import com.velo.data.VolumeKeyScope
 import com.velo.engine.detection.ShakeProfile
 import com.velo.engine.detection.TiltAction
+import com.velo.overlay.CapsuleStyle
 import com.velo.ui.theme.*
 
 @Composable
@@ -138,12 +144,99 @@ fun SettingsScreen(
                 SettingChoice(
                     stringResource(R.string.setting_tilt_right),
                     settings.tiltRightAction,
+                    TiltAction.entries,
+                    label = { stringResource(it.labelRes) },
                 ) { onChange(settings.copy(tiltRightAction = it)) }
                 SettingChoice(
                     stringResource(R.string.setting_tilt_left),
                     settings.tiltLeftAction,
+                    TiltAction.entries,
+                    label = { stringResource(it.labelRes) },
                 ) { onChange(settings.copy(tiltLeftAction = it)) }
             }
+
+            SectionTitle(stringResource(R.string.section_feedback))
+            SettingSwitch(
+                stringResource(R.string.setting_haptics),
+                stringResource(R.string.setting_haptics_hint),
+                settings.hapticEnabled,
+            ) { onChange(settings.copy(hapticEnabled = it)) }
+            if (settings.hapticEnabled) {
+                SettingChoice(
+                    stringResource(R.string.setting_haptic_strength),
+                    settings.hapticStrength,
+                    HapticStrength.entries,
+                    label = { stringResource(it.labelRes) },
+                ) { onChange(settings.copy(hapticStrength = it)) }
+            }
+            SettingSwitch(
+                stringResource(R.string.setting_sound),
+                stringResource(R.string.setting_sound_hint),
+                settings.soundEnabled,
+            ) { onChange(settings.copy(soundEnabled = it)) }
+
+            SectionTitle(stringResource(R.string.section_volume_keys))
+            SettingSwitch(
+                stringResource(R.string.setting_volume_keys),
+                stringResource(R.string.setting_volume_keys_hint),
+                settings.volumeKeysEnabled,
+            ) { onChange(settings.copy(volumeKeysEnabled = it)) }
+            if (settings.volumeKeysEnabled) {
+                SettingChoice(
+                    stringResource(R.string.volume_scope),
+                    settings.volumeKeyScope,
+                    VolumeKeyScope.entries,
+                    label = { stringResource(it.labelRes) },
+                ) { onChange(settings.copy(volumeKeyScope = it)) }
+                Text(
+                    stringResource(R.string.volume_warning),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VeloColors.Warning,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+
+            SectionTitle(stringResource(R.string.section_capsule))
+            SettingChoice(
+                stringResource(R.string.capsule_size),
+                settings.capsuleSize,
+                CapsuleSize.entries,
+                label = { stringResource(it.labelRes) },
+            ) { onChange(settings.copy(capsuleSize = it)) }
+            SettingSlider(
+                stringResource(R.string.capsule_opacity), "${(settings.capsuleOpacity * 100).toInt()}%",
+                stringResource(R.string.capsule_opacity_hint),
+                settings.capsuleOpacity, 0.4f..1f,
+            ) { onChange(settings.copy(capsuleOpacity = it)) }
+            SettingChoice(
+                stringResource(R.string.capsule_theme),
+                settings.capsuleTheme,
+                CapsuleTheme.entries,
+                label = { stringResource(it.labelRes) },
+            ) { onChange(settings.copy(capsuleTheme = it)) }
+            if (settings.capsuleTheme == CapsuleTheme.CUSTOM) {
+                CustomColorRow(settings.customColorArgb) { onChange(settings.copy(customColorArgb = it)) }
+            }
+            SettingSwitch(
+                stringResource(R.string.capsule_autohide),
+                stringResource(R.string.capsule_autohide_hint),
+                settings.autoHideEnabled,
+            ) { onChange(settings.copy(autoHideEnabled = it)) }
+            if (settings.autoHideEnabled) {
+                SettingSlider(
+                    stringResource(R.string.capsule_autohide_duration),
+                    "%.0f s".format(settings.autoHideMs / 1000f),
+                    stringResource(R.string.capsule_autohide_duration_hint),
+                    settings.autoHideMs, 2000f..15000f,
+                ) { onChange(settings.copy(autoHideMs = it)) }
+            }
+            Text(
+                stringResource(R.string.capsule_preview),
+                style = MaterialTheme.typography.titleMedium,
+                color = VeloColors.TextSecondary,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+            CapsulePreview(CapsuleStyle.from(settings))
 
             Spacer(Modifier.height(VeloSpacing.Section))
         }
@@ -202,7 +295,13 @@ private fun SettingSwitch(title: String, desc: String, checked: Boolean, onToggl
 }
 
 @Composable
-private fun SettingChoice(title: String, current: TiltAction, onSelect: (TiltAction) -> Unit) {
+private fun <T> SettingChoice(
+    title: String,
+    current: T,
+    options: List<T>,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(VeloRadius.Card)
     Box {
@@ -214,16 +313,65 @@ private fun SettingChoice(title: String, current: TiltAction, onSelect: (TiltAct
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = VeloColors.TextPrimary, modifier = Modifier.weight(1f))
-            Text(stringResource(current.labelRes), style = MaterialTheme.typography.bodyMedium, color = VeloColors.Accent)
+            Text(label(current), style = MaterialTheme.typography.bodyMedium, color = VeloColors.Accent)
             Icon(Icons.Rounded.ArrowDropDown, null, tint = VeloColors.TextSecondary)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            TiltAction.entries.forEach { action ->
+            options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(action.labelRes)) },
-                    onClick = { onSelect(action); expanded = false },
+                    text = { Text(label(option)) },
+                    onClick = { onSelect(option); expanded = false },
                 )
             }
+        }
+    }
+}
+
+private val CapsulePalette = intArrayOf(
+    0xFF4D8BFF.toInt(), 0xFF3DDC97.toInt(), 0xFFFFB84D.toInt(),
+    0xFFFF6B81.toInt(), 0xFFB18CFF.toInt(), 0xFF8A93A6.toInt(),
+)
+
+@Composable
+private fun CustomColorRow(selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CapsulePalette.forEach { argb ->
+            Box(
+                Modifier.size(28.dp).clip(CircleShape)
+                    .background(Color(argb))
+                    .border(if (argb == selected) 2.dp else 0.dp, Color.White, CircleShape)
+                    .clickable { onSelect(argb) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CapsulePreview(style: CapsuleStyle) {
+    val s = style.scale
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Row(
+            Modifier.alpha(style.opacity)
+                .size(width = (148 * s).dp, height = (56 * s).dp)
+                .clip(CircleShape)
+                .background(style.surface)
+                .border(1.dp, style.border, CircleShape)
+                .padding((6 * s).dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(Modifier.size((44 * s).dp).clip(CircleShape).background(style.prevSurface))
+            Column(
+                verticalArrangement = Arrangement.spacedBy((3 * s).dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { repeat(3) { Box(Modifier.size((3 * s).dp).clip(CircleShape).background(VeloColors.TextSecondary)) } }
+            Box(Modifier.size((44 * s).dp).clip(CircleShape).background(style.accent))
         }
     }
 }
