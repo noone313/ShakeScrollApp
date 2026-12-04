@@ -3,8 +3,10 @@ package com.velo.engine
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.Path
+import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityEvent
 import com.velo.ui.settings.VeloSettings
@@ -45,6 +47,16 @@ class VeloAccessibilityService : AccessibilityService() {
 
         /** الحالة الفعلية من النظام، لا من حالة الذاكرة العابرة. */
         fun isEnabled(context: Context): Boolean {
+            val expected = ComponentName(context, VeloAccessibilityService::class.java)
+
+            // نفس المصدر الذي تعتمد عليه شاشة إعدادات النظام (مفاتيح الخدمة)
+            val listed = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ).orEmpty()
+            if (listed.split(':').any { ComponentName.unflattenFromString(it) == expected }) return true
+
+            // احتياط لبعض الشركات التي لا تحدّث السلسلة باستمرار
             val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
                 ?: return false
             return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
