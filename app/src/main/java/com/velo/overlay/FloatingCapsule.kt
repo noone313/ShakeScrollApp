@@ -45,6 +45,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.velo.engine.VeloEngine
 import com.velo.ui.theme.VeloColors
 import kotlinx.coroutines.delay
 
@@ -141,7 +142,6 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private lateinit var wm: WindowManager
     private lateinit var params: WindowManager.LayoutParams
     private var view: ComposeView? = null
-    private var cooldown by mutableFloatStateOf(0f)
 
     override fun onCreate() {
         super.onCreate()
@@ -167,16 +167,18 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
             setViewTreeSavedStateRegistryOwner(this@FloatingOverlayService)
             setViewTreeViewModelStoreOwner(this@FloatingOverlayService)
             setContent {
+                val engine by VeloEngine.state.collectAsState()
                 VeloCapsule(
-                    cooldownProgress = cooldown,
-                    onPrevious = { /* أرسل أمر السابق لخدمة الوصول */ },
-                    onNext = { /* أرسل أمر التالي لخدمة الوصول */ },
+                    cooldownProgress = engine.cooldownProgress,
+                    onPrevious = { VeloEngine.requestPrevious() },
+                    onNext = { VeloEngine.requestNext() },
                     onDrag = { dx, dy -> params.x += dx.toInt(); params.y += dy.toInt(); wm.updateViewLayout(this, params) },
                     onDragEnd = { snapToEdge() },
                 )
             }
         }
         wm.addView(view, params)
+        VeloEngine.setOverlay(true)
     }
 
     /** يلتصق بأقرب حافة مع هامش 8dp. استبدل القفز الفوري بـ ValueAnimator إن أردت حركة spring. */
@@ -188,11 +190,9 @@ class FloatingOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwne
         view?.let { wm.updateViewLayout(it, params) }
     }
 
-    /** استدعِها من مستشعر الهز: progress من 0 إلى 1 خلال 800ms. */
-    fun updateCooldown(progress: Float) { cooldown = progress }
-
     override fun onDestroy() {
         view?.let { wm.removeView(it) }
+        VeloEngine.setOverlay(false)
         registry.currentState = Lifecycle.State.DESTROYED
         store.clear()
         super.onDestroy()
