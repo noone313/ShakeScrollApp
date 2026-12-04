@@ -19,11 +19,25 @@ import com.velo.data.VeloSettings
  */
 class VeloAccessibilityService : AccessibilityService() {
 
-    override fun onServiceConnected() { instance = this; VeloEngine.onAccessibilityChanged(true) }
+    override fun onServiceConnected() {
+        instance = this
+        val info = serviceInfo
+        VeloDebug.d(
+            "service connected: capabilityGestures=" +
+                (info != null && info.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_PERFORM_GESTURES != 0) +
+                " filterKeyEventsFlag=" +
+                (info != null && info.flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS != 0) +
+                " flags=" + info?.flags,
+        )
+        VeloDebug.d("service listedEnabled=" + isEnabled(this))
+        VeloEngine.onAccessibilityChanged(true)
+    }
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        VeloDebug.d("service unbound")
         instance = null; VeloEngine.onAccessibilityChanged(false); return super.onUnbind(intent)
     }
     override fun onDestroy() {
+        VeloDebug.d("service destroyed")
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -44,7 +58,26 @@ class VeloAccessibilityService : AccessibilityService() {
 
         val path = Path().apply { moveTo(cx, fromY); lineTo(cx, toY) }
         val stroke = GestureDescription.StrokeDescription(path, 0, s.swipeDurationMs.toLong())
-        return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        VeloDebug.d(
+            "swipe next=" + next + " screen=" + dm.widthPixels + "x" + dm.heightPixels +
+                " from=(" + cx + "," + fromY + ") to=(" + cx + "," + toY + ")" +
+                " durationMs=" + s.swipeDurationMs,
+        )
+        val queued = dispatchGesture(
+            GestureDescription.Builder().addStroke(stroke).build(),
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    VeloDebug.d("dispatchGesture onCompleted")
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    VeloDebug.d("dispatchGesture onCancelled")
+                }
+            },
+            null,
+        )
+        VeloDebug.d("dispatchGesture returned=" + queued)
+        return queued
     }
 
     companion object {

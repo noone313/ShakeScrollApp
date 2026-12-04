@@ -127,11 +127,13 @@ object VeloEngine : ProfileSwitcher {
             onEvents = ::onShakeEvents,
         ).also { d -> _state.update { s -> s.copy(sensorRunning = d.start()) } }
         running = true
+        VeloDebug.d("engine start; accessibility instance=" + (VeloAccessibilityService.instance != null))
         syncOptionalSensors()
         VeloTileService.requestUpdate(context.applicationContext)
     }
 
     fun stop() {
+        VeloDebug.d("engine stop")
         detector?.stop(); detector = null
         tiltDetector?.stop(); tiltDetector = null
         proximityGate?.stop(); proximityGate = null
@@ -153,6 +155,10 @@ object VeloEngine : ProfileSwitcher {
     fun setOverlay(on: Boolean) = _state.update { it.copy(overlayOn = on) }
     fun clearLogs() = _state.update { it.copy(logs = emptyList()) }
     fun onAccessibilityChanged(on: Boolean) {
+        VeloDebug.d(
+            "accessibilityChanged=$on instance=" + (VeloAccessibilityService.instance != null) +
+                " listed=" + (appContext?.let { VeloAccessibilityService.isEnabled(it) } ?: false),
+        )
         _state.update { it.copy(accessibilityOn = on) }
         appContext?.let { VeloTileService.requestUpdate(it) }
     }
@@ -228,6 +234,7 @@ object VeloEngine : ProfileSwitcher {
                 is ShakeEvent.Committed -> {
                     if (calibrationSession != null) continue
                     pulse = true; accepted = true
+                    VeloDebug.d("shake accepted g=" + e.g + " gesture=" + e.gesture + " double=" + e.double)
                     log(e.g, true, if (e.double) "double" else null)
                     val ok = performSwipe(next = e.gesture == Gesture.NEXT, fromShake = true)
                     if (ok) confirmFeedback()
@@ -246,8 +253,18 @@ object VeloEngine : ProfileSwitcher {
 
     private fun performSwipe(next: Boolean, fromShake: Boolean): Boolean {
         val svc = VeloAccessibilityService.instance
-        if (svc == null) { if (fromShake) log(0f, false, "no accessibility"); return false }
+        VeloDebug.d(
+            "performSwipe next=" + next + " fromShake=" + fromShake +
+                " instance=" + (svc != null) +
+                " listed=" + (appContext?.let { VeloAccessibilityService.isEnabled(it) } ?: false),
+        )
+        if (svc == null) {
+            VeloDebug.d("performSwipe aborted: accessibility instance is null")
+            if (fromShake) log(0f, false, "no accessibility")
+            return false
+        }
         val ok = svc.swipe(next, settings)
+        VeloDebug.d("performSwipe dispatched=" + ok)
         if (ok) _state.update { it.copy(swipeCount = it.swipeCount + 1) }
         return ok
     }
@@ -262,8 +279,10 @@ object VeloEngine : ProfileSwitcher {
     private fun pushSample(g: Float) =
         _state.update { it.copy(samples = (it.samples + g).takeLast(MAX_SAMPLES)) }
 
+    private fun stamp(): String = synchronized(clock) { clock.format(Date()) }
+
     private fun log(g: Float, ok: Boolean, reason: String?) = _state.update {
-        val entry = ShakeLog(clock.format(Date()), g, ok, reason)
+        val entry = ShakeLog(stamp(), g, ok, reason)
         it.copy(logs = (listOf(entry) + it.logs).take(MAX_LOGS))
     }
 
@@ -359,6 +378,13 @@ object VeloEngine : ProfileSwitcher {
         _state.update { it.copy(detectionPaused = paused) }
         log(0f, false, if (paused) "detection off" else "detection on")
     }
+
+    /** مؤقت: نسخ سجلات التشخيص إلى قائمة ساحة الاختبار. */
+    private fun appendDebug(msg: String) = _state.update {
+        it.copy(logs = (listOf(ShakeLog(stamp(), 0f, false, msg)) + it.logs).take(MAX_LOGS))
+    }
+
+    init { VeloDebug.sink = ::appendDebug }
 }
 
 /** تحويل جاهز للشاشة الرئيسية. */
