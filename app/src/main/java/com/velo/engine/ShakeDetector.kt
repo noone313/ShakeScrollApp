@@ -5,35 +5,35 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.SystemClock
+import com.velo.engine.detection.ShakeConfig
+import com.velo.engine.detection.ShakeEvent
+import com.velo.engine.detection.ShakeProcessor
 import kotlin.math.sqrt
 
-sealed interface ShakeResult {
-    val g: Float
-    data class Accepted(override val g: Float) : ShakeResult
-    data class Rejected(override val g: Float, val reason: String) : ShakeResult
-}
-
 /**
- * يكتشف الهزة ويطبق فترة التهدئة.
- * - يفضّل LINEAR_ACCELERATION (بدون الجاذبية)، وإلا يطرح 1g من القراءة الخام.
- * - Hysteresis: لا يُحتسب هزة جديدة حتى تنزل القراءة تحت 60% من العتبة، فلا تتكرر هزة واحدة عدة مرات.
+ * طبقة المستشعر فقط: تختار LINEAR_ACCELERATION، وإن لم يتوفر تستخدم الخام
+ * مع مرشح تمرير عالٍ (طرح جاذبية متتبَّعة). كل منطق القرار في ShakeProcessor.
  */
 class ShakeDetector(
     context: Context,
-    private val thresholdG: () -> Float,
-    private val cooldownMs: () -> Long,
+    private val config: () -> ShakeConfig,
     private val onSample: (Float) -> Unit,
-    private val onShake: (ShakeResult) -> Unit,
+    private val onEvents: (List<ShakeEvent>) -> Unit,
 ) : SensorEventListener {
 
     private val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val linear = sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
     private val raw = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    private var armed = true
-    private var lastAcceptedAt = 0L
+    private val processor = ShakeProcessor()
+    private val gravity = FloatArray(3)
+    private var gravityInit = false
+
+    private var lastTimestampNs = 0L
     private var sampleTick = 0
+
+    @Volatile
+    private var paused = false
 
     /** false إن لم يوجد أي مستشعر تسارع. */
     fun start(): Boolean {
@@ -43,39 +43,54 @@ class ShakeDetector(
 
     fun stop() = sm.unregisterListener(this)
 
-    val cooldownRemainingFraction: Float
-        get() {
-            val total = cooldownMs().coerceAtLeast(MIN_COOLDOWN_MS)
-            val passed = SystemClock.elapsedRealtime() - lastAcceptedAt
-            return (1f - passed.toFloat() / total).coerceIn(0f, 1f)
-        }
+    fun setPaused(value: Boolean) {
+        if (paused == value) return
+        paused = value
+        if (value) processor.reset()
+    }
 
     override fun onSensorChanged(e: SensorEvent) {
-        val (x, y, z) = e.values
-        var g = sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
-        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) g = kotlin.math.abs(g - 1f)
+        if (paused) return
 
-        if (++sampleTick % 3 == 0) onSample(g)   // تخفيف المعدل للموجة (~20Hz)
+        val dtMs = if (lastTimestampNs == 0L) 0L
+        else ((e.timestamp - lastTimestampNs) / 1_000_000L).coerceIn(0L, 200L)
+        lastTimestampNs = e.timestamp
+        val timeMs = e.timestamp / 1_000_000L
 
-        val th = thresholdG()
-        val now = SystemClock.elapsedRealtime()
-        val cooldown = cooldownMs().coerceAtLeast(MIN_COOLDOWN_MS)
+        val a = linearAcceleration(e)
 
-        // إن انتهت التهدئة تُعاد التسليح حتى بدون هبوط القراءة (للهزات المتتالية أثناء الحركة)
-        if (!armed && now - lastAcceptedAt >= cooldown) armed = true
-        if (g < th * 0.6f) { armed = true; return }
-        if (!armed || g < th) return
-        armed = false
+        val cfg = config()
+        val events = ArrayList<ShakeEvent>(2)
+        processor.tick(timeMs, cfg)?.let(events::add)
+        events += processor.onSample(timeMs, a[0], a[1], a[2], dtMs, cfg)
+        if (events.isNotEmpty()) onEvents(events)
 
-        if (now - lastAcceptedAt < cooldown) {
-            onShake(ShakeResult.Rejected(g, "cooldown"))
-        } else {
-            lastAcceptedAt = now
-            onShake(ShakeResult.Accepted(g))
+        if (++sampleTick % 3 == 0) onSample(sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]))
+    }
+
+    private fun linearAcceleration(e: SensorEvent): FloatArray {
+        val v = e.values
+        val out = FloatArray(3)
+        if (e.sensor.type == Sensor.TYPE_LINEAR_ACCELERATION) {
+            for (i in 0..2) out[i] = v[i] / SensorManager.GRAVITY_EARTH
+            return out
         }
+        val g = FloatArray(3) { v[it] / SensorManager.GRAVITY_EARTH }
+        if (!gravityInit) {
+            g.copyInto(gravity)
+            gravityInit = true
+        }
+        for (i in 0..2) {
+            gravity[i] += (g[i] - gravity[i]) * GRAVITY_ALPHA
+            out[i] = g[i] - gravity[i]
+        }
+        return out
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    companion object { const val MIN_COOLDOWN_MS = 500L }
+    private companion object {
+        /** كلما صغرت زاد تتبع الجاذبية وبطؤ انتظام الإشارة الخطية. */
+        const val GRAVITY_ALPHA = 0.08f
+    }
 }

@@ -39,12 +39,14 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.*
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.velo.R
 import com.velo.engine.VeloEngine
 import com.velo.ui.theme.VeloColors
 import kotlinx.coroutines.delay
@@ -80,9 +82,9 @@ fun VeloCapsule(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        CapsuleButton(Icons.Rounded.SkipPrevious, "السابق", VeloColors.SurfaceButton, VeloColors.TextSecondary, 0f, onPrevious)
+        CapsuleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.capsule_previous), VeloColors.SurfaceButton, VeloColors.TextSecondary, 0f, onPrevious)
         DragHandle(onDrag, onDragEnd)
-        CapsuleButton(Icons.Rounded.SkipNext, "التالي", VeloColors.Accent, Color.White, cooldownProgress, onNext)
+        CapsuleButton(Icons.Rounded.SkipNext, stringResource(R.string.capsule_next), VeloColors.Accent, Color.White, cooldownProgress, onNext)
     }
 }
 

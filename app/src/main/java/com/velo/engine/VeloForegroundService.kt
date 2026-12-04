@@ -8,11 +8,19 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.velo.R
+import com.velo.data.SettingsRepository
 import com.velo.overlay.FloatingOverlayService
-import com.velo.ui.settings.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /** يُبقي المستشعر حياً في الخلفية ويدير الكبسولة. هو الوحيد الذي يبدأ FloatingOverlayService. */
 class VeloForegroundService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannel()
@@ -25,14 +33,16 @@ class VeloForegroundService : Service() {
             ACTION_OVERLAY_OFF -> stopService(Intent(this, FloatingOverlayService::class.java))
             ACTION_STOP -> {
                 stopService(Intent(this, FloatingOverlayService::class.java))
+                VeloEngine.setOverlay(false)
                 VeloEngine.stop()
                 stopSelf()
                 return START_NOT_STICKY
             }
         }
-        // حالة إمكانية الوصول تُقرأ من النظام مباشرة (مفتاح مخزّن قديمًا لا يُحدَّث أبدًا)
+        // حالة إمكانية الوصول تُقرأ من النظام مباشرة
         VeloEngine.onAccessibilityChanged(VeloAccessibilityService.isEnabled(this))
-        VeloEngine.settings = SettingsStore.load(this)
+        // الإعدادات من DataStore (تُطبَّق فور جاهزيتها؛ الكشف يقرأ settings ديناميكياً)
+        scope.launch { VeloEngine.updateSettings(SettingsRepository(applicationContext).load()) }
         VeloEngine.start(this)
         return START_STICKY
     }
@@ -40,7 +50,7 @@ class VeloForegroundService : Service() {
     private fun ensureChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Velo", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
     }
 
     private fun buildNotification(): Notification {
@@ -50,14 +60,19 @@ class VeloForegroundService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_media_next)   // استبدلها بأيقونة Velo
-            .setContentTitle("Velo يعمل")
-            .setContentText("الهز مفعّل")
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text))
             .setOngoing(true)
-            .addAction(0, "إيقاف", stop)
+            .addAction(0, getString(R.string.notif_stop), stop)
             .build()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
 
     companion object {
         private const val CHANNEL = "velo_main"

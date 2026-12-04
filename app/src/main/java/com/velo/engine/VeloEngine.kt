@@ -1,15 +1,46 @@
 package com.velo.engine
 
 import android.content.Context
+import android.media.AudioManager
 import androidx.compose.runtime.Immutable
+import com.velo.data.VeloSettings
+import com.velo.engine.detection.CalibrationError
+import com.velo.engine.detection.CalibrationOutcome
+import com.velo.engine.detection.CalibrationResult
+import com.velo.engine.detection.CalibrationSession
+import com.velo.engine.detection.CalibrationCalculator
+import com.velo.engine.detection.Gesture
+import com.velo.engine.detection.ProfileSwitcher
+import com.velo.engine.detection.ShakeConfig
+import com.velo.engine.detection.ShakeEvent
+import com.velo.engine.detection.ShakeProfile
+import com.velo.engine.detection.TiltAction
+import com.velo.engine.detection.withProfile
 import com.velo.ui.home.HomeUiState
 import com.velo.ui.sandbox.ShakeLog
-import com.velo.ui.settings.VeloSettings
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+@Immutable
+data class CalibrationUiState(
+    val active: Boolean = false,
+    val collected: Int = 0,
+    val target: Int = CalibrationCalculator.SAMPLES,
+    val result: CalibrationResult? = null,
+    val error: CalibrationError? = null,
+)
 
 @Immutable
 data class EngineState(
@@ -22,41 +53,81 @@ data class EngineState(
     val pulseKey: Int = 0,
     val lastAccepted: Boolean = true,
     val cooldownProgress: Float = 0f,
+    val detectionPaused: Boolean = false,
+    val calibration: CalibrationUiState = CalibrationUiState(),
 )
 
 /**
  * نقطة الربط الوحيدة: المستشعر ← الإيماءة ← الواجهة.
  * شغّله من Foreground Service (فالمستشعر يتوقف في الخلفية بدونها).
  */
-object VeloEngine {
+object VeloEngine : ProfileSwitcher {
     private const val MAX_SAMPLES = 60      // ~3 ثوانٍ عند 20Hz
     private const val MAX_LOGS = 80
+    private const val MIN_COOLDOWN_MS = 500L
 
     private val _state = MutableStateFlow(EngineState())
     val state: StateFlow<EngineState> = _state.asStateFlow()
 
-    /** حدّثها من DataStore/SettingsScreen. */
-    @Volatile var settings = VeloSettings()
+    @Volatile
+    var settings: VeloSettings = VeloSettings()
+        private set
+
+    /** يُستدعى عند تبديل الملف من المحرك ليتزامن مع الواجهة والحفظ. */
+    @Volatile
+    var profileSwitchSink: ((VeloSettings) -> Unit)? = null
+
+    override val currentProfile: ShakeProfile get() = settings.profile
+
+    override fun switchTo(profile: ShakeProfile) {
+        val updated = settings.withProfile(profile)
+        settings = updated
+        profileSwitchSink?.invoke(updated)
+    }
+
+    /** يجب استدعاؤها من الواجهة/الخدمة بعد أي تغيير في الإعدادات. */
+    fun updateSettings(s: VeloSettings) {
+        settings = s
+        if (detector != null) syncOptionalSensors()
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val clock = SimpleDateFormat("HH:mm:ss", Locale.US)
     private var detector: ShakeDetector? = null
+    private var tiltDetector: TiltDetector? = null
+    private var proximityGate: ProximityGate? = null
+    private var appContext: Context? = null
     private var cooldownJob: Job? = null
+    private var paused = false
+    private var nearPocket = false
+    private var calibrationSession: CalibrationSession? = null
 
     fun start(context: Context) {
         if (detector != null) return
+        appContext = context.applicationContext
         detector = ShakeDetector(
             context.applicationContext,
-            thresholdG = { settings.sensitivityG },
-            cooldownMs = { settings.cooldownMs.toLong() },
+            config = ::shakeConfig,
             onSample = ::pushSample,
-            onShake = ::onShake,
-        ).also { _state.update { s -> s.copy(sensorRunning = it.start()) } }
+            onEvents = ::onShakeEvents,
+        ).also { d -> _state.update { s -> s.copy(sensorRunning = d.start()) } }
+        syncOptionalSensors()
     }
 
     fun stop() {
-        detector?.stop(); detector = null; cooldownJob?.cancel()
-        _state.update { it.copy(sensorRunning = false, cooldownProgress = 0f) }
+        detector?.stop(); detector = null
+        tiltDetector?.stop(); tiltDetector = null
+        proximityGate?.stop(); proximityGate = null
+        cooldownJob?.cancel()
+        paused = false
+        nearPocket = false
+        calibrationSession = null
+        _state.update {
+            it.copy(
+                sensorRunning = false, cooldownProgress = 0f,
+                detectionPaused = false, calibration = CalibrationUiState(),
+            )
+        }
     }
 
     fun setOverlay(on: Boolean) = _state.update { it.copy(overlayOn = on) }
@@ -67,16 +138,65 @@ object VeloEngine {
     fun requestNext() = performSwipe(next = true, fromShake = false)
     fun requestPrevious() = performSwipe(next = false, fromShake = false)
 
-    private fun onShake(r: ShakeResult) {
-        when (r) {
-            is ShakeResult.Accepted -> {
-                log(r.g, true, null)
-                performSwipe(next = true, fromShake = true)   // الهز = التالي فقط
-                runCooldownRing()
-            }
-            is ShakeResult.Rejected -> log(r.g, false, r.reason)
+    // ---- المعايرة ----
+
+    fun startCalibration() {
+        if (detector == null) return
+        calibrationSession = CalibrationSession()
+        _state.update {
+            it.copy(calibration = CalibrationUiState(active = true, collected = 0, target = CalibrationCalculator.SAMPLES))
         }
-        _state.update { it.copy(pulseKey = it.pulseKey + 1, lastAccepted = r is ShakeResult.Accepted) }
+    }
+
+    fun cancelCalibration() {
+        calibrationSession = null
+        _state.update { it.copy(calibration = CalibrationUiState()) }
+    }
+
+    private fun trackCalibration(g: Float, jerk: Float) {
+        val session = calibrationSession ?: return
+        val outcome = session.add(g, jerk)
+        if (outcome == null) {
+            _state.update {
+                it.copy(calibration = CalibrationUiState(active = true, collected = session.collected))
+            }
+            return
+        }
+        calibrationSession = null
+        _state.update { s ->
+            s.copy(
+                calibration = when (outcome) {
+                    is CalibrationOutcome.Success -> CalibrationUiState(result = outcome.result)
+                    is CalibrationOutcome.Failure -> CalibrationUiState(error = outcome.error)
+                }
+            )
+        }
+    }
+
+    // ---- الأحداث ----
+
+    private fun onShakeEvents(events: List<ShakeEvent>) {
+        var pulse = false
+        var accepted = true
+        for (e in events) {
+            when (e) {
+                is ShakeEvent.Peak -> trackCalibration(e.g, e.jerk)
+                is ShakeEvent.Committed -> {
+                    if (calibrationSession != null) continue
+                    pulse = true; accepted = true
+                    log(e.g, true, if (e.double) "double" else null)
+                    performSwipe(next = e.gesture == Gesture.NEXT, fromShake = true)
+                    runCooldownRing()
+                }
+                is ShakeEvent.Rejected -> if (calibrationSession == null) {
+                    pulse = true; accepted = false
+                    log(e.g, false, "cooldown")
+                }
+            }
+        }
+        if (pulse) {
+            _state.update { it.copy(pulseKey = it.pulseKey + 1, lastAccepted = accepted) }
+        }
     }
 
     private fun performSwipe(next: Boolean, fromShake: Boolean) {
@@ -96,7 +216,7 @@ object VeloEngine {
     private fun runCooldownRing() {
         cooldownJob?.cancel()
         cooldownJob = scope.launch {
-            val total = settings.cooldownMs.coerceAtLeast(ShakeDetector.MIN_COOLDOWN_MS.toFloat())
+            val total = settings.cooldownMs.coerceAtLeast(MIN_COOLDOWN_MS.toFloat())
             val t0 = System.nanoTime()
             while (isActive) {
                 val p = ((System.nanoTime() - t0) / 1_000_000f / total).coerceIn(0f, 1f)
@@ -106,6 +226,84 @@ object VeloEngine {
             }
             _state.update { it.copy(cooldownProgress = 0f) }
         }
+    }
+
+    // ---- الإعدادات/الملفات ----
+
+    private fun shakeConfig() = with(settings) {
+        ShakeConfig(
+            sensitivityG = sensitivityG,
+            jerkThresholdGps = jerkThresholdGps,
+            cooldownMs = cooldownMs.toLong().coerceAtLeast(MIN_COOLDOWN_MS),
+            jerkFilterEnabled = jerkFilterEnabled,
+            directionEnabled = directionEnabled,
+            invertDirection = invertDirection,
+            doubleShakeEnabled = doubleShakeEnabled,
+            doubleShakeWindowMs = doubleShakeWindowMs.toLong().coerceIn(250, 900),
+        )
+    }
+
+    private fun syncOptionalSensors() {
+        val ctx = appContext ?: return
+
+        if (settings.pocketModeEnabled) {
+            if (proximityGate == null) {
+                proximityGate = ProximityGate(ctx) { near ->
+                    nearPocket = near
+                    refreshPause()
+                }
+            }
+            proximityGate?.start()
+        } else {
+            proximityGate?.stop()
+            proximityGate = null
+            nearPocket = false
+            refreshPause()
+        }
+
+        if (settings.tiltEnabled) {
+            if (tiltDetector == null) tiltDetector = TiltDetector(ctx) { side -> onTilt(side) }
+            if (tiltDetector?.start() != true) {
+                tiltDetector = null // مستشعر الجاذبية غير متوفر
+            }
+        } else {
+            tiltDetector?.stop()
+            tiltDetector = null
+        }
+    }
+
+    private fun refreshPause() = detector?.setPaused(paused || nearPocket)
+
+    // ---- الميل ----
+
+    private fun onTilt(side: Int) {
+        val action = if (side > 0) settings.tiltRightAction else settings.tiltLeftAction
+        when (action) {
+            TiltAction.OFF -> Unit
+            TiltAction.MUTE -> toggleMute()
+            TiltAction.TOGGLE_DETECTION -> toggleDetection()
+        }
+    }
+
+    private fun toggleMute() {
+        val ctx = appContext ?: return
+        try {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val muted = am.isStreamMute(AudioManager.STREAM_MUSIC)
+            val adjustment = if (muted) AudioManager.ADJUST_UNMUTE else AudioManager.ADJUST_MUTE
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, adjustment, 0)
+            log(0f, false, if (muted) "unmuted" else "muted")
+        } catch (_: SecurityException) {
+            // وضع عدم الإزعاج أو سياسة الجهاز تمنع تغيير الصوت
+            log(0f, false, "mute blocked")
+        }
+    }
+
+    private fun toggleDetection() {
+        paused = !paused
+        refreshPause()
+        _state.update { it.copy(detectionPaused = paused) }
+        log(0f, false, if (paused) "detection off" else "detection on")
     }
 }
 

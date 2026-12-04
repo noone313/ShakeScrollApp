@@ -1,4 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Velo</string>
+
     <string name="accessibility_label">Velo</string>
     <string name="accessibility_description">يُنفّذ حركة السحب لتمرير الفيديوهات عند الهز أو الضغط على الكبسولة. لا يقرأ محتوى الشاشة ولا يجمع أي بيانات.</string>
+
+    <!-- الإشعار -->
+    <string name="notif_title">Velo يعمل</string>
+    <string name="notif_text">الهز مفعّل</string>
+    <string name="notif_stop">إيقاف</string>
+
+    <!-- الرئيسية -->
+    <string name="home_service">الخدمة</string>
+    <string name="home_status_running">تعمل</string>
+    <string name="home_status_stopped">متوقفة</string>
+    <string name="home_access">الوصول</string>
+    <string name="state_enabled">مفعّل</string>
+    <string name="state_disabled">غير مفعّل</string>
+    <string name="action_enable">تفعيل</string>
+    <string name="action_back">رجوع</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="sandbox_title">ساحة الاختبار</string>
+    <string name="swipes_today">تمريرة اليوم</string>
+    <string name="overlay_title">الكبسولة العائمة</string>
+    <string name="overlay_visible">ظاهرة فوق التطبيقات</string>
+    <string name="overlay_hidden">مخفية</string>
+
+    <!-- الأذونات -->
+    <string name="perm_intro">يحتاج إذنين ليعمل فوق التطبيقات ويمرّر عنك.</string>
+    <string name="perm_overlay_title">العرض فوق التطبيقات</string>
+    <string name="perm_overlay_desc">لإظهار الكبسولة العائمة</string>
+    <string name="perm_access_title">خدمة إمكانية الوصول</string>
+    <string name="perm_access_desc">لتنفيذ السحب بدلاً عنك. لا نقرأ شاشتك.</string>
+    <string name="perm_notif_title">الإشعارات</string>
+    <string name="perm_notif_desc">لإبقاء Velo يعمل في الخلفية (اختياري)</string>
+    <string name="btn_start">ابدأ</string>
+    <string name="btn_later">لاحقاً</string>
+
+    <!-- الإعدادات -->
+    <string name="section_profile">ملف الحساسية</string>
+    <string name="profile_stationary">ثابت</string>
+    <string name="profile_walking">مشي</string>
+    <string name="profile_transit">مواصلات</string>
+    <string name="profile_lying">استلقاء</string>
+    <string name="profile_hint">اختر ملفاً يضبط الحساسية والتهدئة وحد الارتجاج، ثم عدّل ما تشاء.</string>
+
+    <string name="setting_sensitivity">الحساسية</string>
+    <string name="setting_sensitivity_hint">كلما قل الرقم زادت الحساسية</string>
+    <string name="setting_jerk">حد الارتجاج</string>
+    <string name="setting_jerk_hint">يرفض الحركات الناعمة كالمشي</string>
+    <string name="setting_cooldown">فترة التهدئة</string>
+    <string name="setting_cooldown_hint">الحد الأدنى 500ms بين تمريرتين</string>
+    <string name="setting_distance">مسافة السحب</string>
+    <string name="setting_distance_hint">نسبة من ارتفاع الشاشة</string>
+    <string name="setting_duration">مدة السحب</string>
+    <string name="setting_duration_hint">الأقصر أسرع، والأطول أنعم</string>
+
+    <string name="section_direction">الاتجاه</string>
+    <string name="setting_direction">كشف الاتجاه</string>
+    <string name="setting_direction_hint">أعلى = التالي، أسفل = السابق</string>
+    <string name="setting_invert">عكس الاتجاه</string>
+    <string name="setting_invert_hint">اقلب الإشارة حسب طريقة إمساكك للهاتف</string>
+
+    <string name="section_gestures">الإيماءات</string>
+    <string name="setting_double">الهزة المزدوجة</string>
+    <string name="setting_double_hint">هزتان متتاليتان = السابق. تفعيلها يؤخر تنفيذ الهزة المفردة حتى انتهاء النافذة.</string>
+    <string name="setting_double_window">نافذة الهزة المزدوجة</string>
+    <string name="setting_double_window_hint">المدة المسموحة بين الهزتين</string>
+    <string name="setting_jerk_filter">مرشح الحركة الناعمة</string>
+    <string name="setting_jerk_filter_hint">يرفض الحركات البطيئة لتقليل الإيجابيات الكاذبة</string>
+
+    <string name="section_environment">البيئة</string>
+    <string name="setting_pocket">وضع الجيب</string>
+    <string name="setting_pocket_hint">إيقاف الكشف عند تغطية مستشعر القرب</string>
+    <string name="setting_tilt">إمالة الهاتف</string>
+    <string name="setting_tilt_hint">يتطلب مستشعر الجاذبية. يُعطَّل تلقائياً إن لم يتوفر.</string>
+    <string name="setting_tilt_right">إمالة يميناً</string>
+    <string name="setting_tilt_left">إمالة يساراً</string>
+    <string name="tilt_action_off">معطّل</string>
+    <string name="tilt_action_mute">كتم الصوت</string>
+    <string name="tilt_action_toggle">تشغيل/إيقاف الكشف</string>
+
+    <!-- ساحة الاختبار -->
+    <string name="sandbox_clear">مسح</string>
+    <string name="sandbox_empty">هز الهاتف لتظهر القراءات هنا</string>
+    <string name="sandbox_cooldown">التهدئة</string>
+    <string name="sandbox_waiting">انتظار</string>
+    <string name="sandbox_ready">جاهز</string>
+    <string name="calibration_start">علّمني (5 هزات)</string>
+    <string name="calibration_hint">اهزز الهاتف 5 هزات طبيعية وسأقترح العتبة المناسبة.</string>
+    <string name="calibration_progress">هزة %1$d من %2$d</string>
+    <string name="calibration_cancel">إلغاء</string>
+    <string name="calibration_result_title">القيم المقترحة</string>
+    <string name="calibration_sensitivity">الحساسية</string>
+    <string name="calibration_jerk">حد الارتجاج</string>
+    <string name="calibration_save">حفظ</string>
+    <string name="calibration_discard">تجاهل</string>
+    <string name="calibration_retry">إعادة المحاولة</string>
+    <string name="calibration_err_spread">القمم متباعدة جداً؛ أعد المحاولة بهزات متشابهة.</string>
+    <string name="calibration_err_weak">الهزات ضعيفة؛ هز بقوة أكبر قليلاً.</string>
+
+    <!-- الكبسولة -->
+    <string name="capsule_previous">السابق</string>
+    <string name="capsule_next">التالي</string>
 </resources>

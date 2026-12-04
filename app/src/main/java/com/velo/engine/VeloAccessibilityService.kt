@@ -9,7 +9,7 @@ import android.graphics.Path
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityEvent
-import com.velo.ui.settings.VeloSettings
+import com.velo.data.VeloSettings
 
 /**
  * ينفّذ السحب العمودي. في res/xml/accessibility_config.xml ضع:

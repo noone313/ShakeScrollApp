@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Velo</string>
+
+    <string name="accessibility_label">Velo</string>
+    <string name="accessibility_description">Performs swipe gestures to scroll videos on shake or capsule press. It never reads screen content and collects no data.</string>
+
+    <!-- Notification -->
+    <string name="notif_title">Velo is running</string>
+    <string name="notif_text">Shake detection is on</string>
+    <string name="notif_stop">Stop</string>
+
+    <!-- Home -->
+    <string name="home_service">Service</string>
+    <string name="home_status_running">Running</string>
+    <string name="home_status_stopped">Stopped</string>
+    <string name="home_access">Access</string>
+    <string name="state_enabled">Enabled</string>
+    <string name="state_disabled">Disabled</string>
+    <string name="action_enable">Enable</string>
+    <string name="action_back">Back</string>
+    <string name="settings_title">Settings</string>
+    <string name="sandbox_title">Sandbox</string>
+    <string name="swipes_today">Swipes today</string>
+    <string name="overlay_title">Floating capsule</string>
+    <string name="overlay_visible">Visible above apps</string>
+    <string name="overlay_hidden">Hidden</string>
+
+    <!-- Permissions -->
+    <string name="perm_intro">Needs two permissions to run above apps and swipe for you.</string>
+    <string name="perm_overlay_title">Display over other apps</string>
+    <string name="perm_overlay_desc">To show the floating capsule</string>
+    <string name="perm_access_title">Accessibility service</string>
+    <string name="perm_access_desc">To perform swipes for you. We never read your screen.</string>
+    <string name="perm_notif_title">Notifications</string>
+    <string name="perm_notif_desc">To keep Velo running in the background (optional)</string>
+    <string name="btn_start">Start</string>
+    <string name="btn_later">Later</string>
+
+    <!-- Settings -->
+    <string name="section_profile">Sensitivity profile</string>
+    <string name="profile_stationary">Stationary</string>
+    <string name="profile_walking">Walking</string>
+    <string name="profile_transit">Transit</string>
+    <string name="profile_lying">Lying</string>
+    <string name="profile_hint">Pick a profile that sets sensitivity, cooldown and jerk threshold, then fine-tune.</string>
+
+    <string name="setting_sensitivity">Sensitivity</string>
+    <string name="setting_sensitivity_hint">Lower value means higher sensitivity</string>
+    <string name="setting_jerk">Jerk threshold</string>
+    <string name="setting_jerk_hint">Rejects smooth motion such as walking</string>
+    <string name="setting_cooldown">Cooldown</string>
+    <string name="setting_cooldown_hint">Minimum 500ms between swipes</string>
+    <string name="setting_distance">Swipe distance</string>
+    <string name="setting_distance_hint">Percentage of screen height</string>
+    <string name="setting_duration">Swipe duration</string>
+    <string name="setting_duration_hint">Shorter is faster, longer is smoother</string>
+
+    <string name="section_direction">Direction</string>
+    <string name="setting_direction">Direction detection</string>
+    <string name="setting_direction_hint">Up = next, down = previous</string>
+    <string name="setting_invert">Invert direction</string>
+    <string name="setting_invert_hint">Flip the sign to match how you hold the phone</string>
+
+    <string name="section_gestures">Gestures</string>
+    <string name="setting_double">Double shake</string>
+    <string name="setting_double_hint">Two shakes = previous. Enabling it delays the single shake until the window ends.</string>
+    <string name="setting_double_window">Double-shake window</string>
+    <string name="setting_double_window_hint">Allowed time between the two shakes</string>
+    <string name="setting_jerk_filter">Smooth-motion filter</string>
+    <string name="setting_jerk_filter_hint">Rejects slow motion to reduce false positives</string>
+
+    <string name="section_environment">Environment</string>
+    <string name="setting_pocket">Pocket mode</string>
+    <string name="setting_pocket_hint">Pause detection when the proximity sensor is covered</string>
+    <string name="setting_tilt">Tilt phone</string>
+    <string name="setting_tilt_hint">Requires a gravity sensor. Disabled automatically if unavailable.</string>
+    <string name="setting_tilt_right">Tilt right</string>
+    <string name="setting_tilt_left">Tilt left</string>
+    <string name="tilt_action_off">Off</string>
+    <string name="tilt_action_mute">Mute audio</string>
+    <string name="tilt_action_toggle">Toggle detection</string>
+
+    <!-- Sandbox -->
+    <string name="sandbox_clear">Clear</string>
+    <string name="sandbox_empty">Shake the phone to see readings here</string>
+    <string name="sandbox_cooldown">Cooldown</string>
+    <string name="sandbox_waiting">Waiting</string>
+    <string name="sandbox_ready">Ready</string>
+    <string name="calibration_start">Teach me (5 shakes)</string>
+    <string name="calibration_hint">Shake the phone 5 natural times and I\'ll suggest a threshold.</string>
+    <string name="calibration_progress">Shake %1$d of %2$d</string>
+    <string name="calibration_cancel">Cancel</string>
+    <string name="calibration_result_title">Suggested values</string>
+    <string name="calibration_sensitivity">Sensitivity</string>
+    <string name="calibration_jerk">Jerk threshold</string>
+    <string name="calibration_save">Save</string>
+    <string name="calibration_discard">Discard</string>
+    <string name="calibration_retry">Try again</string>
+    <string name="calibration_err_spread">Peaks vary too much; try again with similar shakes.</string>
+    <string name="calibration_err_weak">Shakes are too weak; shake a bit harder.</string>
+
+    <!-- Capsule -->
+    <string name="capsule_previous">Previous</string>
+    <string name="capsule_next">Next</string>
+</resources>

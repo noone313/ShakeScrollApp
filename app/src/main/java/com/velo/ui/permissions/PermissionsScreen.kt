@@ -11,7 +11,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.velo.R
 import com.velo.ui.theme.*
 
 @Composable
@@ -34,14 +36,26 @@ fun PermissionsScreen(
         Spacer(Modifier.height(48.dp))
         Text("Velo", style = MaterialTheme.typography.displayLarge.copy(fontSize = MaterialTheme.typography.displayLarge.fontSize * 0.7f), color = VeloColors.TextPrimary)
         Spacer(Modifier.height(8.dp))
-        Text("يحتاج إذنين ليعمل فوق التطبيقات ويمرّر عنك.", style = MaterialTheme.typography.bodyMedium, color = VeloColors.TextSecondary)
+        Text(stringResource(R.string.perm_intro), style = MaterialTheme.typography.bodyMedium, color = VeloColors.TextSecondary)
         Spacer(Modifier.height(VeloSpacing.Hero))
 
         Column(verticalArrangement = Arrangement.spacedBy(VeloSpacing.CardGap)) {
-            PermissionRow("العرض فوق التطبيقات", "لإظهار الكبسولة العائمة", overlayGranted, onOverlay)
-            PermissionRow("خدمة إمكانية الوصول", "لتنفيذ السحب بدلاً عنك. لا نقرأ شاشتك.", accessibilityGranted, onAccessibility)
+            PermissionRow(
+                stringResource(R.string.perm_overlay_title),
+                stringResource(R.string.perm_overlay_desc),
+                overlayGranted, onOverlay,
+            )
+            PermissionRow(
+                stringResource(R.string.perm_access_title),
+                stringResource(R.string.perm_access_desc),
+                accessibilityGranted, onAccessibility,
+            )
             if (showNotifications)
-                PermissionRow("الإشعارات", "لإبقاء Velo يعمل في الخلفية (اختياري)", notificationsGranted, onNotifications)
+                PermissionRow(
+                    stringResource(R.string.perm_notif_title),
+                    stringResource(R.string.perm_notif_desc),
+                    notificationsGranted, onNotifications,
+                )
         }
 
         Spacer(Modifier.weight(1f))
@@ -53,9 +67,9 @@ fun PermissionsScreen(
                 containerColor = VeloColors.Accent, contentColor = Color.White,
                 disabledContainerColor = VeloColors.SurfaceHigh, disabledContentColor = VeloColors.TextSecondary,
             ),
-        ) { Text("ابدأ", style = MaterialTheme.typography.titleMedium) }
+        ) { Text(stringResource(R.string.btn_start), style = MaterialTheme.typography.titleMedium) }
         TextButton(onClick = onContinue, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)) {
-            Text("لاحقاً", color = VeloColors.TextSecondary)
+            Text(stringResource(R.string.btn_later), color = VeloColors.TextSecondary)
         }
     }
 }
@@ -75,6 +89,6 @@ private fun PermissionRow(title: String, desc: String, granted: Boolean, onClick
             Text(title, style = MaterialTheme.typography.titleMedium, color = VeloColors.TextPrimary)
             Text(desc, style = MaterialTheme.typography.bodyMedium, color = VeloColors.TextSecondary)
         }
-        if (!granted) TextButton(onClick = onClick) { Text("تفعيل", color = VeloColors.Accent) }
+        if (!granted) TextButton(onClick = onClick) { Text(stringResource(R.string.action_enable), color = VeloColors.Accent) }
     }
 }

@@ -20,6 +20,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.velo.data.SettingsRepository
+import com.velo.data.VeloSettings
 import com.velo.engine.VeloAccessibilityService
 import com.velo.engine.VeloEngine
 import com.velo.engine.VeloForegroundService
@@ -28,8 +30,8 @@ import com.velo.ui.home.HomeScreen
 import com.velo.ui.permissions.PermissionsScreen
 import com.velo.ui.sandbox.SandboxScreen
 import com.velo.ui.settings.SettingsScreen
-import com.velo.ui.settings.SettingsStore
 import com.velo.ui.theme.VeloTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,9 +56,27 @@ private fun VeloApp() {
     val ctx = LocalContext.current
     val engine by VeloEngine.state.collectAsStateWithLifecycle()
 
+    // ---- الإعدادات: DataStore مصدر الحقيقة ----
     val appCtx = ctx.applicationContext
-    var settings by remember { mutableStateOf(SettingsStore.load(appCtx)) }
-    LaunchedEffect(settings) { VeloEngine.settings = settings }
+    val repo = remember { SettingsRepository(appCtx) }
+    var settings by remember { mutableStateOf(VeloSettings()) }
+    var loaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        settings = repo.load()
+        loaded = true
+    }
+    LaunchedEffect(settings, loaded) {
+        VeloEngine.updateSettings(settings)
+        if (loaded) {
+            delay(300)   // تجميع تعديلات السلايدر
+            repo.save(settings)
+        }
+    }
+    DisposableEffect(Unit) {
+        VeloEngine.profileSwitchSink = { updated -> settings = updated }
+        onDispose { VeloEngine.profileSwitchSink = null }
+    }
 
     // ---- الأذونات: تُعاد قراءتها كلما عاد المستخدم من شاشة إعدادات النظام ----
     var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
@@ -113,13 +133,24 @@ private fun VeloApp() {
             onOpenSandbox = { route = Route.Sandbox },
         )
         Route.Settings -> SettingsScreen(
-            settings,
-            { updated -> settings = updated; SettingsStore.save(appCtx, updated) },
+            settings = settings,
+            onChange = { settings = it },
+            onProfile = VeloEngine::switchTo,
             onBack = { route = Route.Home },
         )
         Route.Sandbox -> SandboxScreen(
             pulseKey = engine.pulseKey, lastAccepted = engine.lastAccepted,
             cooldownProgress = engine.cooldownProgress, logs = engine.logs,
+            calibration = engine.calibration,
+            onStartCalibration = VeloEngine::startCalibration,
+            onCancelCalibration = VeloEngine::cancelCalibration,
+            onApplyCalibration = { result ->
+                settings = settings.copy(
+                    sensitivityG = result.sensitivityG,
+                    jerkThresholdGps = result.jerkGps,
+                )
+                VeloEngine.cancelCalibration()
+            },
             onClear = VeloEngine::clearLogs, onBack = { route = Route.Home },
         )
     }
