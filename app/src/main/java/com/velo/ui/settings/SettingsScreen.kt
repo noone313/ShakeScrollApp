@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.velo.R
@@ -40,6 +41,7 @@ fun SettingsScreen(
     settings: VeloSettings,
     onChange: (VeloSettings) -> Unit,
     onProfile: (ShakeProfile) -> Unit,
+    onStopVelo: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -238,8 +240,92 @@ fun SettingsScreen(
             )
             CapsulePreview(CapsuleStyle.from(settings))
 
+            SectionTitle(stringResource(R.string.section_about))
+            AboutCard(versionName())
+            StopVeloCard(onStopVelo)
+
             Spacer(Modifier.height(VeloSpacing.Section))
         }
+    }
+}
+
+@Composable
+private fun versionName(): String {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+    }
+}
+
+@Composable
+private fun AboutCard(version: String) {
+    val shape = RoundedCornerShape(VeloRadius.Card)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(VeloColors.Surface)
+            .border(1.dp, VeloColors.Outline, shape)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        Text("Velo", style = MaterialTheme.typography.titleMedium, color = VeloColors.TextPrimary)
+        Text(
+            stringResource(R.string.about_version, version),
+            style = MaterialTheme.typography.bodyMedium,
+            color = VeloColors.TextSecondary,
+        )
+        Text(
+            stringResource(R.string.about_developer),
+            style = MaterialTheme.typography.bodyMedium,
+            color = VeloColors.TextSecondary,
+        )
+    }
+}
+
+@Composable
+private fun StopVeloCard(onStop: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(VeloRadius.Card)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(VeloColors.Surface)
+            .border(1.dp, VeloColors.Danger.copy(alpha = 0.4f), shape)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        Text(
+            stringResource(R.string.stop_forever),
+            style = MaterialTheme.typography.titleMedium,
+            color = VeloColors.Danger,
+        )
+        Text(
+            stringResource(R.string.stop_forever_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = VeloColors.TextSecondary,
+        )
+        Button(
+            onClick = { confirm = true },
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp),
+            shape = RoundedCornerShape(VeloRadius.Button),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = VeloColors.Danger,
+                contentColor = Color.White,
+            ),
+        ) { Text(stringResource(R.string.stop_forever)) }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.stop_confirm_title)) },
+            text = { Text(stringResource(R.string.stop_confirm_message)) },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; onStop() }) {
+                    Text(stringResource(R.string.stop_confirm_action), color = VeloColors.Danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 }
 

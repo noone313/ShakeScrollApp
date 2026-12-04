@@ -146,6 +146,17 @@
     <string name="capsule_autohide_duration_hint">Before the capsule hides</string>
     <string name="capsule_preview">Preview</string>
 
+    <!-- About and stop -->
+    <string name="section_about">About</string>
+    <string name="about_developer">Developed by baqer ali</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="stop_forever">Stop Velo completely</string>
+    <string name="stop_forever_hint">Stops shake detection, the capsule, and the service until you start it again.</string>
+    <string name="stop_confirm_title">Stop Velo completely?</string>
+    <string name="stop_confirm_message">Shake detection, the capsule, and the service will stop. You can start them again at any time.</string>
+    <string name="stop_confirm_action">Stop</string>
+    <string name="action_cancel">Cancel</string>
+
     <!-- Quick Settings tile -->
     <string name="tile_subtitle_on">Running</string>
     <string name="tile_subtitle_off">Stopped</string>

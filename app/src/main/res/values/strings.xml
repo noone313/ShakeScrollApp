@@ -146,6 +146,17 @@
     <string name="capsule_autohide_duration_hint">قبل أن تختفي الكبسولة</string>
     <string name="capsule_preview">معاينة</string>
 
+    <!-- حول وإيقاف -->
+    <string name="section_about">حول</string>
+    <string name="about_developer">Developed by baqer ali</string>
+    <string name="about_version">الإصدار %1$s</string>
+    <string name="stop_forever">إيقاف Velo نهائياً</string>
+    <string name="stop_forever_hint">يوقف كشف الهز والكبسولة والخدمة حتى تشغّله من جديد.</string>
+    <string name="stop_confirm_title">إيقاف Velo نهائياً؟</string>
+    <string name="stop_confirm_message">سيتوقف كشف الهز والكبسولة والخدمة، ويمكنك إعادة تشغيله في أي وقت.</string>
+    <string name="stop_confirm_action">إيقاف</string>
+    <string name="action_cancel">إلغاء</string>
+
     <!-- بلاطة الإعدادات السريعة -->
     <string name="tile_subtitle_on">يعمل</string>
     <string name="tile_subtitle_off">متوقف</string>

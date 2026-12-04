@@ -23,6 +23,7 @@ object VeloColors {
     val Accent = Color(0xFF4D8BFF)
     val Success = Color(0xFF3DDC97)
     val Warning = Color(0xFFFFB84D)
+    val Danger = Color(0xFFFF6B81)
     val TextPrimary = Color(0xFFEEF1F7)
     val TextSecondary = Color(0xFF8A93A6)
     val Outline = Color.White.copy(alpha = 0.08f)

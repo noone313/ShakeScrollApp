@@ -16,6 +16,8 @@ Velo turns a natural phone shake into a swipe. It runs quietly in the background
 
 [Download](https://github.com/noone313/ShakeScrollApp/releases) · [Report a bug](https://github.com/noone313/ShakeScrollApp/issues/new) · [Source code](https://github.com/noone313/ShakeScrollApp)
 
+**English** · [العربية](README.ar.md)
+
 </div>
 
 ---
@@ -41,6 +43,8 @@ The app never reads screen content. It only sends gesture descriptions to the sy
 - 🔉 **Volume-key control** — up = previous, down = next, with an activation scope; ignored during calls.
 - ⚡ **Quick Settings tile** — start or stop Velo and see its state from the notification shade.
 - 🔋 **Battery-aware service** — a single foreground service keeps the sensor alive; detection stops when the service stops.
+- ⏹️ **Stop completely** — a confirmed “Stop Velo completely” button in Settings stops detection, the capsule, and the service.
+- ℹ️ **About** — shows the app version and “Developed by baqer ali”.
 - 🌍 **Arabic and English UI** — every setting is persisted in DataStore and restored on launch.
 
 ## 🔒 Privacy
@@ -156,7 +160,7 @@ Bug reports and focused improvements are welcome. Please include your device mod
 
 ## 📄 License
 
-This repository does not include a license file yet. Add one before distributing the app or accepting external contributions.
+This project is licensed under the [MIT License](LICENSE) — Copyright © 2026 Baqer Ali.
 
 ---
 

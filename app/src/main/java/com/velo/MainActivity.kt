@@ -135,6 +135,7 @@ private fun VeloApp() {
             settings = settings,
             onChange = { settings = it },
             onProfile = VeloEngine::switchTo,
+            onStopVelo = { VeloForegroundService.send(ctx, VeloForegroundService.ACTION_STOP) },
             onBack = { route = Route.Home },
         )
         Route.Sandbox -> SandboxScreen(
