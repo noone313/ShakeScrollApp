@@ -36,7 +36,8 @@ import java.text.NumberFormat
 
 data class HomeUiState(
     val serviceRunning: Boolean,
-    val accessibilityEnabled: Boolean,
+    val accessibilityEnabled: Boolean,      // مسجّلة كمفعّلة في إعدادات النظام
+    val accessibilityConnected: Boolean,    // الخدمة متصلة فعلاً الآن
     val overlayEnabled: Boolean,
     val swipeCount: Int,
     val samples: List<Float>,          // آخر ~3 ثوانٍ من قراءة التسارع بوحدة g
@@ -75,10 +76,22 @@ fun HomeScreen(
             )
             StatusCard(
                 Modifier.weight(1f), stringResource(R.string.home_access),
-                if (state.accessibilityEnabled) stringResource(R.string.state_enabled) else stringResource(R.string.state_disabled),
-                if (state.accessibilityEnabled) VeloColors.Success else VeloColors.Warning,
-                warn = !state.accessibilityEnabled,
+                when {
+                    state.accessibilityConnected -> stringResource(R.string.state_enabled)
+                    state.accessibilityEnabled -> stringResource(R.string.state_not_connected)
+                    else -> stringResource(R.string.state_disabled)
+                },
+                if (state.accessibilityConnected) VeloColors.Success else VeloColors.Warning,
+                warn = !state.accessibilityConnected,
                 onAction = onEnableAccessibility,
+            )
+        }
+        if (state.accessibilityEnabled && !state.accessibilityConnected) {
+            Text(
+                stringResource(R.string.access_stale_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = VeloColors.Warning,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
             )
         }
         Spacer(Modifier.height(VeloSpacing.Section))

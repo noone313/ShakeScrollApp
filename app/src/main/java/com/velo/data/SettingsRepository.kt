@@ -57,6 +57,8 @@ private object Keys {
     val customColor = intPreferencesKey("capsule_custom_color")
     // ترحيل لمرة واحدة: الافتراضيات الجديدة (بدون فلتر ارتجاج وبدون كشف اتجاه)
     val thresholdOnlyDefaults = booleanPreferencesKey("threshold_only_defaults")
+    // ترحيل لمرة واحدة: مدة السحب الافتراضية القديمة 180ms تصبح 250ms
+    val swipeDuration250 = booleanPreferencesKey("swipe_duration_default_250")
 }
 
 class SettingsRepository(private val context: Context) {
@@ -68,15 +70,24 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun load(): VeloSettings {
         val prefs = raw.first()
+        var s = prefs.toVeloSettings()
         if (prefs[Keys.thresholdOnlyDefaults] != true) {
             context.veloDataStore.edit {
                 it[Keys.jerkFilter] = false
                 it[Keys.direction] = false
                 it[Keys.thresholdOnlyDefaults] = true
             }
-            return prefs.toVeloSettings().copy(jerkFilterEnabled = false, directionEnabled = false)
+            s = s.copy(jerkFilterEnabled = false, directionEnabled = false)
         }
-        return prefs.toVeloSettings()
+        if (prefs[Keys.swipeDuration250] != true) {
+            val fixed = if (s.swipeDurationMs == 180f) s.copy(swipeDurationMs = 250f) else s
+            context.veloDataStore.edit {
+                if (fixed.swipeDurationMs != s.swipeDurationMs) it[Keys.duration] = fixed.swipeDurationMs
+                it[Keys.swipeDuration250] = true
+            }
+            s = fixed
+        }
+        return s
     }
 
     suspend fun save(s: VeloSettings) {

@@ -23,7 +23,7 @@ class VeloTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (!VeloAccessibilityService.isEnabled(this)) {
+        if (!VeloAccessibilityService.isEnabled(this) || VeloAccessibilityService.instance == null) {
             openApp()
             return
         }
@@ -38,10 +38,12 @@ class VeloTileService : TileService() {
     private fun updateTile() {
         val tile = qsTile ?: return
         val accessibility = VeloAccessibilityService.isEnabled(this)
+        val connected = VeloAccessibilityService.instance != null
         val running = VeloEngine.isRunning
 
         tile.state = when {
             !accessibility -> Tile.STATE_UNAVAILABLE
+            !connected -> Tile.STATE_INACTIVE
             running -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
@@ -50,6 +52,7 @@ class VeloTileService : TileService() {
             tile.subtitle = getString(
                 when {
                     !accessibility -> R.string.tile_subtitle_unavailable
+                    !connected -> R.string.tile_subtitle_not_connected
                     running -> R.string.tile_subtitle_on
                     else -> R.string.tile_subtitle_off
                 }

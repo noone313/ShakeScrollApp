@@ -47,7 +47,8 @@ data class CalibrationUiState(
 @Immutable
 data class EngineState(
     val sensorRunning: Boolean = false,
-    val accessibilityOn: Boolean = false,
+    val accessibilityEnabled: Boolean = false,
+    val accessibilityConnected: Boolean = false,
     val overlayOn: Boolean = false,
     val swipeCount: Int = 0,
     val samples: List<Float> = emptyList(),
@@ -152,14 +153,19 @@ object VeloEngine : ProfileSwitcher {
 
     fun setOverlay(on: Boolean) = _state.update { it.copy(overlayOn = on) }
     fun clearLogs() = _state.update { it.copy(logs = emptyList()) }
-    fun onAccessibilityChanged(on: Boolean) {
-        _state.update { it.copy(accessibilityOn = on) }
-        appContext?.let { VeloTileService.requestUpdate(it) }
+
+    /** يزامن الحالة مع النظام: مسجّلة في الإعدادات، ومتصلة فعلاً (instance != null). */
+    fun syncAccessibility(context: Context) {
+        val enabled = VeloAccessibilityService.isEnabled(context)
+        val connected = VeloAccessibilityService.instance != null
+        _state.update { it.copy(accessibilityEnabled = enabled, accessibilityConnected = connected) }
+        VeloTileService.requestUpdate(context)
+        VeloForegroundService.refreshNotification(context)
     }
 
     /** من الكبسولة: لا تخضع لفترة التهدئة. */
-    fun requestNext() = performSwipe(next = true, fromShake = false)
-    fun requestPrevious() = performSwipe(next = false, fromShake = false)
+    fun requestNext() = performSwipe(next = true)
+    fun requestPrevious() = performSwipe(next = false)
 
     /** من خدمة الوصول عند ضغط زر صوت. يعيد true إن استُهلك الزر. */
     fun handleVolumeKey(keyCode: Int, action: Int, repeatCount: Int): Boolean {
@@ -178,7 +184,7 @@ object VeloEngine : ProfileSwitcher {
             scopeActive = scopeActive,
             inCall = inCall,
         )
-        decision.gesture?.let { performSwipe(next = it == Gesture.NEXT, fromShake = false) }
+        decision.gesture?.let { performSwipe(next = it == Gesture.NEXT) }
         return decision.consume
     }
 
@@ -229,7 +235,7 @@ object VeloEngine : ProfileSwitcher {
                     if (calibrationSession != null) continue
                     pulse = true; accepted = true
                     log(e.g, true, if (e.double) "double" else null)
-                    val ok = performSwipe(next = e.gesture == Gesture.NEXT, fromShake = true)
+                    val ok = performSwipe(next = e.gesture == Gesture.NEXT)
                     if (ok) confirmFeedback()
                     runCooldownRing()
                 }
@@ -244,12 +250,8 @@ object VeloEngine : ProfileSwitcher {
         }
     }
 
-    private fun performSwipe(next: Boolean, fromShake: Boolean): Boolean {
-        val svc = VeloAccessibilityService.instance
-        if (svc == null) {
-            if (fromShake) log(0f, false, "no accessibility")
-            return false
-        }
+    private fun performSwipe(next: Boolean): Boolean {
+        val svc = VeloAccessibilityService.instance ?: return false
         val ok = svc.swipe(next, settings)
         if (ok) _state.update { it.copy(swipeCount = it.swipeCount + 1) }
         return ok
@@ -369,7 +371,8 @@ object VeloEngine : ProfileSwitcher {
 /** تحويل جاهز للشاشة الرئيسية. */
 fun EngineState.toHomeState(settings: VeloSettings) = HomeUiState(
     serviceRunning = sensorRunning,
-    accessibilityEnabled = accessibilityOn,
+    accessibilityEnabled = accessibilityEnabled,
+    accessibilityConnected = accessibilityConnected,
     overlayEnabled = overlayOn,
     swipeCount = swipeCount,
     samples = samples,

@@ -8,7 +8,7 @@ data class VeloSettings(
     val jerkThresholdGps: Float = 80f,       // عتبة الارتجاج (g/s)
     val cooldownMs: Float = 800f,            // الحد الأدنى 500
     val swipeDistancePct: Float = 55f,       // % من ارتفاع الشاشة
-    val swipeDurationMs: Float = 180f,
+    val swipeDurationMs: Float = 250f,
     val profile: ShakeProfile = ShakeProfile.STATIONARY,
     val directionEnabled: Boolean = false,
     val invertDirection: Boolean = false,

@@ -8,6 +8,8 @@
     <!-- الإشعار -->
     <string name="notif_title">Velo يعمل</string>
     <string name="notif_text">الهز مفعّل</string>
+    <string name="notif_text_not_connected">الوصول مفعّل لكنه غير متصل — أطفئه وشغّله</string>
+    <string name="notif_text_disabled">الوصول غير مفعّل</string>
     <string name="notif_stop">إيقاف</string>
 
     <!-- الرئيسية -->
@@ -17,6 +19,8 @@
     <string name="home_access">الوصول</string>
     <string name="state_enabled">مفعّل</string>
     <string name="state_disabled">غير مفعّل</string>
+    <string name="state_not_connected">غير متصلة</string>
+    <string name="access_stale_hint">مفعّلة لكنها غير متصلة — أطفئها وشغّلها</string>
     <string name="action_enable">تفعيل</string>
     <string name="action_back">رجوع</string>
     <string name="settings_title">الإعدادات</string>
@@ -146,4 +150,5 @@
     <string name="tile_subtitle_on">يعمل</string>
     <string name="tile_subtitle_off">متوقف</string>
     <string name="tile_subtitle_unavailable">فعّل إمكانية الوصول</string>
+    <string name="tile_subtitle_not_connected">غير متصلة</string>
 </resources>

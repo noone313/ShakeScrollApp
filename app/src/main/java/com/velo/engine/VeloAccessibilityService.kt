@@ -21,13 +21,15 @@ class VeloAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
-        VeloEngine.onAccessibilityChanged(true)
+        VeloEngine.syncAccessibility(this)
     }
     override fun onUnbind(intent: android.content.Intent?): Boolean {
-        instance = null; VeloEngine.onAccessibilityChanged(false); return super.onUnbind(intent)
+        // قد يصل unbind لنسخة قديمة بعد اتصال نسخة أحدث؛ لا تمسح الأحدث
+        if (instance === this) { instance = null; VeloEngine.syncAccessibility(this) }
+        return super.onUnbind(intent)
     }
     override fun onDestroy() {
-        if (instance === this) instance = null
+        if (instance === this) { instance = null; VeloEngine.syncAccessibility(this) }
         super.onDestroy()
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit

@@ -8,6 +8,8 @@
     <!-- Notification -->
     <string name="notif_title">Velo is running</string>
     <string name="notif_text">Shake detection is on</string>
+    <string name="notif_text_not_connected">Accessibility is on but not connected — turn it off and on</string>
+    <string name="notif_text_disabled">Accessibility is off</string>
     <string name="notif_stop">Stop</string>
 
     <!-- Home -->
@@ -17,6 +19,8 @@
     <string name="home_access">Access</string>
     <string name="state_enabled">Enabled</string>
     <string name="state_disabled">Disabled</string>
+    <string name="state_not_connected">Not connected</string>
+    <string name="access_stale_hint">Enabled but not connected — turn it off and on</string>
     <string name="action_enable">Enable</string>
     <string name="action_back">Back</string>
     <string name="settings_title">Settings</string>
@@ -146,4 +150,5 @@
     <string name="tile_subtitle_on">Running</string>
     <string name="tile_subtitle_off">Stopped</string>
     <string name="tile_subtitle_unavailable">Enable accessibility</string>
+    <string name="tile_subtitle_not_connected">Not connected</string>
 </resources>

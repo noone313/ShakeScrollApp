@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velo.data.SettingsRepository
 import com.velo.data.VeloSettings
-import com.velo.engine.VeloAccessibilityService
 import com.velo.engine.VeloEngine
 import com.velo.engine.VeloForegroundService
 import com.velo.engine.toHomeState
@@ -36,8 +35,8 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // اقرأ الحالة الحقيقية من النظام قبل أول رسم حتى لا تظهر "غير مفعّل" خطأً
-        VeloEngine.onAccessibilityChanged(VeloAccessibilityService.isEnabled(this))
+        // اقرأ الحالة الحقيقية (مسجّلة + متصلة) قبل أول رسم حتى لا تظهر حالة خاطئة
+        VeloEngine.syncAccessibility(this)
         enableEdgeToEdge()
         setContent { VeloTheme { VeloApp() } }
     }
@@ -45,7 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // بعد العودة من إعدادات النظام (أو إعادة فتح التطبيق) زامن الحالة مع النظام
-        VeloEngine.onAccessibilityChanged(VeloAccessibilityService.isEnabled(this))
+        VeloEngine.syncAccessibility(this)
     }
 }
 
@@ -107,9 +106,9 @@ private fun VeloApp() {
     var route by rememberSaveable { mutableStateOf(Route.Home) }
     BackHandler(enabled = route != Route.Home) { route = Route.Home }
 
-    if (!skipped && !(overlayGranted && engine.accessibilityOn)) {
+    if (!skipped && !(overlayGranted && engine.accessibilityEnabled)) {
         PermissionsScreen(
-            overlayGranted, engine.accessibilityOn, notifGranted, needsNotifPermission,
+            overlayGranted, engine.accessibilityEnabled, notifGranted, needsNotifPermission,
             onOverlay = openOverlaySettings,
             onAccessibility = openAccessibilitySettings,
             onNotifications = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
