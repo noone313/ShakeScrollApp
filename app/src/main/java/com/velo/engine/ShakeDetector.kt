@@ -1,42 +1,77 @@
 package com.velo.engine
 
+import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.SystemClock
+import kotlin.math.sqrt
+
+sealed interface ShakeResult {
+    val g: Float
+    data class Accepted(override val g: Float) : ShakeResult
+    data class Rejected(override val g: Float, val reason: String) : ShakeResult
+}
 
 /**
- * Android wrapper around the pure [ShakeDetectorLogic]. Listens to the accelerometer and
- * invokes the provided callbacks on the sensor thread.
+ * يكتشف الهزة ويطبق فترة التهدئة.
+ * - يفضّل LINEAR_ACCELERATION (بدون الجاذبية)، وإلا يطرح 1g من القراءة الخام.
+ * - Hysteresis: لا يُحتسب هزة جديدة حتى تنزل القراءة تحت 60% من العتبة، فلا تتكرر هزة واحدة عدة مرات.
  */
 class ShakeDetector(
-    private val onAccelerationChanged: (Float) -> Unit = {},
-    private val onShakeDetected: (ScrollDirection) -> Unit
+    context: Context,
+    private val thresholdG: () -> Float,
+    private val cooldownMs: () -> Long,
+    private val onSample: (Float) -> Unit,
+    private val onShake: (ShakeResult) -> Unit,
 ) : SensorEventListener {
 
-    private val logic = ShakeDetectorLogic()
+    private val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val linear = sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+    private val raw = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
-        val values = event.values
-            ?: return
-        // SensorEvent.timestamp is nanoseconds; convert to milliseconds for the logic clock.
-        val timestampMs = event.timestamp / 1_000_000
-        val shakeEvent = logic.onSensorValues(values[0], values[1], values[2], timestampMs)
-        onAccelerationChanged(logic.lastNetAcceleration)
-        if (shakeEvent is ShakeEvent.Detected) {
-            onShakeDetected(shakeEvent.direction)
+    private var armed = true
+    private var lastAcceptedAt = 0L
+    private var sampleTick = 0
+
+    /** false إن لم يوجد أي مستشعر تسارع. */
+    fun start(): Boolean {
+        val s = linear ?: raw ?: return false
+        return sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
+    }
+
+    fun stop() = sm.unregisterListener(this)
+
+    val cooldownRemainingFraction: Float
+        get() {
+            val total = cooldownMs().coerceAtLeast(MIN_COOLDOWN_MS)
+            val passed = SystemClock.elapsedRealtime() - lastAcceptedAt
+            return (1f - passed.toFloat() / total).coerceIn(0f, 1f)
+        }
+
+    override fun onSensorChanged(e: SensorEvent) {
+        val (x, y, z) = e.values
+        var g = sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
+        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) g = kotlin.math.abs(g - 1f)
+
+        if (++sampleTick % 3 == 0) onSample(g)   // تخفيف المعدل للموجة (~20Hz)
+
+        val th = thresholdG()
+        if (g < th * 0.6f) { armed = true; return }
+        if (!armed || g < th) return
+        armed = false
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastAcceptedAt < cooldownMs().coerceAtLeast(MIN_COOLDOWN_MS)) {
+            onShake(ShakeResult.Rejected(g, "cooldown"))
+        } else {
+            lastAcceptedAt = now
+            onShake(ShakeResult.Accepted(g))
         }
     }
 
-    override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {
-        // No-op.
-    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    fun updateConfig(threshold: Float, cooldownMs: Long) {
-        logic.updateConfig(threshold, cooldownMs)
-    }
-
-    fun reset() {
-        logic.reset()
-    }
+    companion object { const val MIN_COOLDOWN_MS = 800L }
 }
